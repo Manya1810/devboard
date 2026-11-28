@@ -13,13 +13,8 @@ jobs:
               uses: actions/checkout@v4
 
             - name: SonarQube Scan
-              if: ${{ secrets.SONAR_TOKEN != '' && secrets.SONAR_HOST_URL != '' }}
               continue-on-error: true
               uses: SonarSource/sonarqube-scan-action@v4.2.1
               env:
                 SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
                 SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-
-            - name: Fallback Sonar Notice
-              if: ${{ secrets.SONAR_TOKEN == '' || secrets.SONAR_HOST_URL == '' }}
-              run: echo "SonarQube token/host not set; skipping remote Sonar scan."
