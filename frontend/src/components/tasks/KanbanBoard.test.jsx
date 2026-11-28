@@ -14,8 +14,10 @@ import { KanbanBoard } from './KanbanBoard';
 // useUpdateTask wraps a useMutation — we replace it with a spy that records
 // each call.  The board doesn't need the real network for these assertions.
 const mutateSpy = vi.fn();
+const deleteSpy = vi.fn();
 vi.mock('../../hooks/useTasks', () => ({
   useUpdateTask: () => ({ mutate: mutateSpy, isPending: false }),
+  useDeleteTask: () => ({ mutate: deleteSpy, isPending: false }),
 }));
 
 const TASKS = [
