@@ -1,12 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   IconLayoutDashboard, IconCheck, IconChartBar, IconBell,
   IconSettings, IconChevronRight, IconFolder, IconSparkles,
-  IconPresentation,
+  IconPresentation, IconBrandGithub, IconExternalLink,
 } from '@tabler/icons-react';
 import { Logo } from '../ui/Logo';
 import { useProjects } from '../../hooks/useTasks';
+import { NotificationsModal } from '../modals/NotificationsModal';
+import { SettingsModal } from '../modals/SettingsModal';
 
 const NAV = [
   { to: '/',             label: 'Dashboard',    icon: IconLayoutDashboard },
@@ -16,71 +18,89 @@ const NAV = [
   { to: '/presentation', label: 'Presentation', icon: IconPresentation },
 ];
 
-const SOON = [
-  { label: 'Notifications', icon: IconBell },
-  { label: 'Settings',      icon: IconSettings },
-];
-
 export function Sidebar() {
   const { data } = useProjects();
   const projects = data?.projects || [];
   const syncedAt = useMemo(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), [data]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   return (
-    <aside className="w-[228px] shrink-0 border-r border-ink-100 dark:border-white/10
-                      bg-white dark:bg-[#1c1c1f] flex flex-col">
-      <div className="h-14 flex items-center px-4 border-b border-ink-100 dark:border-white/10">
-        <Logo compact />
-      </div>
+    <>
+      <aside className="w-[228px] shrink-0 border-r border-ink-100 dark:border-white/10
+                        bg-white dark:bg-[#1c1c1f] flex flex-col">
+        <div className="h-14 flex items-center px-4 border-b border-ink-100 dark:border-white/10">
+          <Logo compact />
+        </div>
 
-      <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-5 text-[13px]">
-        <Section label="Workspace">
-          {NAV.map((item) => <SidebarItem key={item.to} {...item} />)}
-        </Section>
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-5 text-[13px]">
+          <Section label="Workspace">
+            {NAV.map((item) => <SidebarItem key={item.to} {...item} />)}
+          </Section>
 
-        <Section label="Projects" count={projects.length}>
-          {projects.map((p) => (
-            <SidebarItem
-              key={p.id}
-              to={`/projects/${p.id}`}
-              icon={IconFolder}
-              label={p.name}
-              compact
-            />
-          ))}
-          {projects.length === 0 && (
-            <div className="px-3 py-2 text-[12px] text-ink-400 italic">No projects yet</div>
-          )}
-        </Section>
+          <Section label="Projects" count={projects.length}>
+            {projects.map((p) => (
+              <SidebarItem
+                key={p.id}
+                to={`/projects/${p.id}`}
+                icon={IconFolder}
+                label={p.name}
+                compact
+              />
+            ))}
+            {projects.length === 0 && (
+              <div className="px-3 py-2 text-[12px] text-ink-400 italic">No projects yet</div>
+            )}
+          </Section>
 
-        <Section label="Coming soon">
-          {SOON.map((s) => (
-            <div
-              key={s.label}
-              className="h-8 px-3 flex items-center gap-2 rounded text-ink-400 dark:text-ink-400/70
-                select-none cursor-not-allowed"
+          <Section label="Tools & Quick Links">
+            <button
+              type="button"
+              onClick={() => setShowNotifications(true)}
+              className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left"
             >
-              <s.icon size={15} stroke={1.6} className="opacity-60" />
-              <span className="text-[13px]">{s.label}</span>
-              <span className="ml-auto text-[9px] uppercase tracking-wider font-medium px-1.5 h-[15px]
-                inline-flex items-center rounded
-                bg-ink-50 dark:bg-white/5 text-ink-400">
-                soon
+              <IconBell size={15} stroke={1.6} className="text-teal-500" />
+              <span className="text-[13px] flex-1">Notifications</span>
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400">
+                2 new
               </span>
-            </div>
-          ))}
-        </Section>
-      </nav>
+            </button>
 
-      <div className="px-3 py-2.5 border-t border-ink-100 dark:border-white/10
-        flex items-center justify-between text-[10px] font-mono text-ink-400">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
-          synced {syncedAt}
-        </span>
-        <span>v1.0.0</span>
-      </div>
-    </aside>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left"
+            >
+              <IconSettings size={15} stroke={1.6} className="text-indigo-500" />
+              <span className="text-[13px] flex-1">Settings</span>
+            </button>
+
+            <a
+              href="https://github.com/Manya1810/devboard"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left"
+            >
+              <IconBrandGithub size={15} stroke={1.6} className="text-ink-500" />
+              <span className="text-[13px] flex-1">GitHub Repo</span>
+              <IconExternalLink size={12} className="text-ink-400" />
+            </a>
+          </Section>
+        </nav>
+
+        <div className="px-3 py-2.5 border-t border-ink-100 dark:border-white/10
+          flex items-center justify-between text-[10px] font-mono text-ink-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+            synced {syncedAt}
+          </span>
+          <span>v1.0.0</span>
+        </div>
+      </aside>
+
+      <NotificationsModal open={showNotifications} onClose={() => setShowNotifications(false)} />
+      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+    </>
   );
 }
 

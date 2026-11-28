@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useLocation, useMatch, Link } from 'react-router-dom';
 import { IconBell, IconChevronRight, IconCircleFilled } from '@tabler/icons-react';
 import { CommandBar } from './CommandBar';
 import { ProfileMenu } from './ProfileMenu';
 import { ThemeToggle } from './ThemeToggle';
 import { useProjects } from '../../hooks/useTasks';
+import { NotificationsModal } from '../modals/NotificationsModal';
 
 /**
  * Three-zone topbar:
@@ -15,24 +17,30 @@ import { useProjects } from '../../hooks/useTasks';
  * divider and a slightly different surface treatment.
  */
 export function Topbar() {
+  const [showNotifications, setShowNotifications] = useState(false);
+
   return (
-    <header className="h-14 px-4 flex items-center gap-4 border-b border-ink-100/80 dark:border-white/10
-                       bg-white/85 dark:bg-[#1c1c1f]/85 backdrop-blur-md sticky top-0 z-20">
-      {/* LEFT: breadcrumb */}
-      <div className="hidden md:flex items-center min-w-0 flex-1">
-        <Breadcrumb />
-      </div>
+    <>
+      <header className="h-14 px-4 flex items-center gap-4 border-b border-ink-100/80 dark:border-white/10
+                         bg-white/85 dark:bg-[#1c1c1f]/85 backdrop-blur-md sticky top-0 z-20">
+        {/* LEFT: breadcrumb */}
+        <div className="hidden md:flex items-center min-w-0 flex-1">
+          <Breadcrumb />
+        </div>
 
-      {/* CENTER: command bar */}
-      <div className="flex-[2] flex items-center justify-center">
-        <CommandBar />
-      </div>
+        {/* CENTER: command bar */}
+        <div className="flex-[2] flex items-center justify-center">
+          <CommandBar />
+        </div>
 
-      {/* RIGHT: notifications · theme · profile (clearly demarcated) */}
-      <div className="flex-1 flex items-center justify-end">
-        <RightCluster />
-      </div>
-    </header>
+        {/* RIGHT: notifications · theme · profile (clearly demarcated) */}
+        <div className="flex-1 flex items-center justify-end">
+          <RightCluster onOpenNotifications={() => setShowNotifications(true)} />
+        </div>
+      </header>
+
+      <NotificationsModal open={showNotifications} onClose={() => setShowNotifications(false)} />
+    </>
   );
 }
 
@@ -81,7 +89,7 @@ function Breadcrumb() {
   );
 }
 
-function RightCluster() {
+function RightCluster({ onOpenNotifications }) {
   return (
     <div
       data-testid="right-cluster"
@@ -98,7 +106,7 @@ function RightCluster() {
         <span className="flex h-1.5 w-1.5 rounded-full bg-violet-500 animate-pulse" />
         AI SRE
       </Link>
-      <NotificationsBell />
+      <NotificationsBell onClick={onOpenNotifications} />
       <ThemeToggle />
       <span aria-hidden className="mx-0.5 h-5 w-px bg-ink-100 dark:bg-white/10" />
       <ProfileMenu />
@@ -106,15 +114,14 @@ function RightCluster() {
   );
 }
 
-function NotificationsBell() {
-  // Stubbed to 0 unread for now — wires up to the SSE feed when the
-  // /api/notifications/stream endpoint lands.
-  const unread = 0;
+function NotificationsBell({ onClick }) {
+  const unread = 2;
   return (
     <button
       type="button"
       title="Notifications"
       aria-label={`Notifications (${unread} unread)`}
+      onClick={onClick}
       className="relative h-8 w-8 rounded-full inline-flex items-center justify-center
         text-ink-600 dark:text-ink-400
         hover:bg-ink-50 dark:hover:bg-white/5 hover:text-ink-950 dark:hover:text-white
