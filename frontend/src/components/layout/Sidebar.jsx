@@ -96,10 +96,10 @@ export function Sidebar() {
               onClick={() => setShowNotifications(true)}
               className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left"
             >
-              <IconBell size={15} stroke={1.6} className="text-teal-500" />
+              <IconBell size={15} stroke={1.6} className="text-amber-500" />
               <span className="text-[13px] flex-1">Notifications</span>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400">
-                2 new
+              <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                Deadlines
               </span>
             </button>
 

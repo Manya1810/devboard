@@ -38,8 +38,8 @@ export function ProjectCreateModal({ open, onClose }) {
       setError('');
       const newProj = await api.post('/api/projects', {
         name: name.trim(),
-        description: description.trim() || 'AI-Powered DevOps Project',
-        auto_detect: autoDetect,
+        description: description.trim() || 'DevOps Task Board & CI/CD Pipeline',
+        auto_detect: false,
       });
 
       await queryClient.invalidateQueries(['projects']);
@@ -78,7 +78,7 @@ export function ProjectCreateModal({ open, onClose }) {
             </div>
             <div>
               <h2 className="text-[17px] font-bold text-ink-950 dark:text-white leading-tight">Create New Project</h2>
-              <span className="text-[11px] text-ink-500">Add project with automated codebase task detection</span>
+              <span className="text-[11px] text-ink-500">Manage tasks, deadlines and CI/CD pipeline</span>
             </div>
           </div>
           <button
@@ -151,27 +151,6 @@ export function ProjectCreateModal({ open, onClose }) {
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-ink-200 dark:border-white/10 bg-ink-50 dark:bg-white/5 text-ink-900 dark:text-white outline-none focus:border-indigo-500 resize-none"
             />
-          </div>
-
-          {/* AI Auto-detect Feature */}
-          <div className="p-3 rounded-xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-teal-500/10 border border-indigo-500/20 space-y-1.5">
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoDetect}
-                onChange={(e) => setAutoDetect(e.target.checked)}
-                className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
-              />
-              <div className="min-w-0">
-                <div className="font-semibold text-ink-900 dark:text-white flex items-center gap-1.5 text-[12px]">
-                  <IconSparkles size={14} className="text-indigo-500" />
-                  Auto-Detect Tasks from Codebase & CI/CD
-                </div>
-                <div className="text-[11px] text-ink-500 dark:text-ink-400 leading-relaxed mt-0.5">
-                  Automatically inspects code, workflows, and logs to generate <strong>Done</strong>, <strong>In Progress</strong>, <strong>Blocked</strong> (e.g. OOM/CVE alerts), and <strong>To-Do</strong> tasks!
-                </div>
-              </div>
-            </label>
           </div>
 
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-ink-100 dark:border-white/10">

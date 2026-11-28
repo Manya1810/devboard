@@ -51,11 +51,11 @@ export function SettingsModal({ open, onClose }) {
 
     try {
       setLoading(true);
-      // Auto-create project in database with auto_detect enabled!
+      // Create project in database cleanly without auto-generated dummy tasks
       const newProj = await api.post('/api/projects', {
         name: formattedName,
         description: `Connected to ${url} with automated DevSecOps CI/CD`,
-        auto_detect: true,
+        auto_detect: false,
       });
 
       const newEntry = {

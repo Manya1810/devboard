@@ -146,15 +146,6 @@ export function ProjectPage() {
               {deleting ? 'Deleting...' : 'Delete Project'}
             </button>
           )}
-          <Button
-            variant="secondary"
-            onClick={handleAutoDetect}
-            disabled={scanning}
-            className="text-[12px] py-1.5 px-3 border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
-          >
-            <IconSparkles size={14} className={scanning ? 'animate-spin text-indigo-500' : 'text-indigo-500'} />
-            {scanning ? 'Scanning Codebase...' : 'AI Auto-Detect Tasks'}
-          </Button>
           <Button onClick={() => setModal(true)}>
             <IconPlus size={14} /> New task
           </Button>
@@ -167,37 +158,6 @@ export function ProjectPage() {
         projectName={currentProject?.name || `Project #${projectId}`}
         isPrimary={projectId === 1}
       />
-
-      {/* Sprint Progress & Target Completion Estimate Bar */}
-      <div className="p-3.5 rounded-xl border border-ink-100 dark:border-white/10 bg-white dark:bg-[#1c1c1f] shadow-sm space-y-2 db-rise">
-        <div className="flex items-center justify-between text-[12px] flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-ink-900 dark:text-white flex items-center gap-1.5">
-              <IconClock size={15} className="text-teal-500" />
-              Target Completion Deadline:
-            </span>
-            <span className="font-mono text-ink-600 dark:text-ink-300">July 15, 2026</span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-bold flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping" />
-              ⚠️ 2 Days Warning Alert Active
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 font-mono text-[11px] text-ink-500">
-            <span>Estimate: <strong>14 Days Total</strong></span>
-            <span>•</span>
-            <span className="text-emerald-500 font-semibold">{doneCount} of {allTasks.length} Done ({pct}%)</span>
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="h-2 w-full bg-ink-100 dark:bg-white/5 rounded-full overflow-hidden flex">
-          <div
-            className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-700"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </div>
 
       {/* sub-toolbar */}
       <div className="db-rise db-rise-1 flex items-center justify-between gap-3 flex-wrap">

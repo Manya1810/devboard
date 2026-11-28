@@ -145,10 +145,7 @@ func createProject(c *gin.Context) {
 	}
 	p.CreatedAt = created.Format(time.RFC3339)
 
-	if body.AutoDetect {
-		_, _ = autoDetectTasksForProject(p.ID, p.Name)
-	}
-
+	// Projects start clean without auto-generated tasks; user creates tasks manually
 	c.JSON(http.StatusCreated, p)
 }
 
@@ -309,11 +306,12 @@ func listTasks(c *gin.Context) {
 
 func createTask(c *gin.Context) {
 	var body struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		ProjectID   int    `json:"project_id"`
-		Status      string `json:"status"`
-		Priority    string `json:"priority"`
+		Title       string  `json:"title"`
+		Description string  `json:"description"`
+		ProjectID   int     `json:"project_id"`
+		Status      string  `json:"status"`
+		Priority    string  `json:"priority"`
+		DueDate     *string `json:"due_date"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.Title == "" || body.ProjectID == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "title and project_id are required"})
@@ -326,9 +324,9 @@ func createTask(c *gin.Context) {
 		body.Priority = "medium"
 	}
 	row := db.QueryRow(
-		`INSERT INTO tasks (title, description, project_id, status, priority)
-		 VALUES ($1, $2, $3, $4, $5)`+taskReturning,
-		body.Title, body.Description, body.ProjectID, body.Status, body.Priority,
+		`INSERT INTO tasks (title, description, project_id, status, priority, due_date)
+		 VALUES ($1, $2, $3, $4, $5, $6)`+taskReturning,
+		body.Title, body.Description, body.ProjectID, body.Status, body.Priority, body.DueDate,
 	)
 	task, err := scanTask(row)
 	if err != nil {

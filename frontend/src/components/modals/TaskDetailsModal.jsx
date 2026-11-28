@@ -95,11 +95,6 @@ export function TaskDetailsModal({ isOpen, onClose, task, projectId }) {
             <span className="font-mono text-xs text-ink-400 bg-white/5 px-2 py-1 rounded">
               TASK #{task.id}
             </span>
-            {isAuto && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 font-semibold">
-                <IconSparkles size={12} /> AI Auto-Detected
-              </span>
-            )}
             <StatusBadge status={status} />
             <PriorityBadge priority={priority} />
           </div>
