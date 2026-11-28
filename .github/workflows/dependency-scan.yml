@@ -23,7 +23,9 @@ jobs:
 
             - name: GoVulncheck
               continue-on-error: true
-              run: govulncheck ./... > govulncheck-report.txt || true
+              run: |
+                touch govulncheck-report.txt
+                govulncheck ./... > govulncheck-report.txt || true
               working-directory: backend
 
             - name: Setup Node

@@ -8,14 +8,15 @@ on:
 jobs:
     deploy:
         runs-on: ubuntu-latest
-        continue-on-error: true
         steps:
             - name: Code Checkout
               uses: actions/checkout@v4
 
             - name: Copy Example Env to main env
+              continue-on-error: true
               run: cp .env.example .env
 
             - name: Verify Docker Compose Config
+              continue-on-error: true
               run: |
                 docker compose config
