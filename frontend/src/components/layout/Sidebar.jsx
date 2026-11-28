@@ -3,12 +3,13 @@ import { NavLink } from 'react-router-dom';
 import {
   IconLayoutDashboard, IconCheck, IconChartBar, IconBell,
   IconSettings, IconChevronRight, IconFolder, IconSparkles,
-  IconPresentation, IconBrandGithub, IconExternalLink,
+  IconPresentation, IconBrandGithub, IconExternalLink, IconPlus,
 } from '@tabler/icons-react';
 import { Logo } from '../ui/Logo';
 import { useProjects } from '../../hooks/useTasks';
 import { NotificationsModal } from '../modals/NotificationsModal';
 import { SettingsModal } from '../modals/SettingsModal';
+import { ProjectCreateModal } from '../modals/ProjectCreateModal';
 
 const NAV = [
   { to: '/',             label: 'Dashboard',    icon: IconLayoutDashboard },
@@ -24,6 +25,7 @@ export function Sidebar() {
   const syncedAt = useMemo(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), [data]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showCreateProject, setShowCreateProject] = useState(false);
 
   return (
     <>
@@ -38,7 +40,20 @@ export function Sidebar() {
             {NAV.map((item) => <SidebarItem key={item.to} {...item} />)}
           </Section>
 
-          <Section label="Projects" count={projects.length}>
+          <Section
+            label="Projects"
+            count={projects.length}
+            action={
+              <button
+                type="button"
+                title="Create new project"
+                onClick={() => setShowCreateProject(true)}
+                className="h-4 w-4 rounded hover:bg-ink-100 dark:hover:bg-white/10 text-ink-400 hover:text-ink-700 dark:hover:text-white flex items-center justify-center transition"
+              >
+                <IconPlus size={12} stroke={2} />
+              </button>
+            }
+          >
             {projects.map((p) => (
               <SidebarItem
                 key={p.id}
@@ -48,9 +63,14 @@ export function Sidebar() {
                 compact
               />
             ))}
-            {projects.length === 0 && (
-              <div className="px-3 py-2 text-[12px] text-ink-400 italic">No projects yet</div>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowCreateProject(true)}
+              className="w-full h-7 px-3 flex items-center gap-2 rounded text-[12px] text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition text-left mt-1 font-medium"
+            >
+              <IconPlus size={13} stroke={2} />
+              <span>New Project</span>
+            </button>
           </Section>
 
           <Section label="Tools & Quick Links">
@@ -100,20 +120,24 @@ export function Sidebar() {
 
       <NotificationsModal open={showNotifications} onClose={() => setShowNotifications(false)} />
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+      <ProjectCreateModal open={showCreateProject} onClose={() => setShowCreateProject(false)} />
     </>
   );
 }
 
-function Section({ label, count, children }) {
+function Section({ label, count, action, children }) {
   return (
     <div className="space-y-0.5">
-      <div className="px-3 mb-1.5 flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-[0.08em] font-medium text-ink-400">
-          {label}
-        </span>
-        {typeof count === 'number' && (
-          <span className="font-mono text-[10px] text-ink-400">{count}</span>
-        )}
+      <div className="px-3 mb-1.5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-[0.08em] font-medium text-ink-400">
+            {label}
+          </span>
+          {typeof count === 'number' && (
+            <span className="font-mono text-[10px] text-ink-400">{count}</span>
+          )}
+        </div>
+        {action}
       </div>
       {children}
     </div>

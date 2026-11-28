@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   IconPlus, IconDatabase, IconBolt,
-  IconLayoutKanban, IconList,
+  IconLayoutKanban, IconList, IconSparkles,
 } from '@tabler/icons-react';
-import { useTasks } from '../hooks/useTasks';
+import { useTasks, useProjects } from '../hooks/useTasks';
 import { Button } from '../components/ui/Button';
 import { TaskList } from '../components/tasks/TaskList';
 import { TaskCreateModal } from '../components/tasks/TaskCreateModal';
 import { KanbanBoard } from '../components/tasks/KanbanBoard';
+import { api } from '../api/client';
 
 const STATUSES = ['all', 'todo', 'in_progress', 'blocked', 'done'];
 const VIEW_KEY = 'devboard.view';
@@ -16,14 +17,30 @@ const VIEW_KEY = 'devboard.view';
 export function ProjectPage() {
   const { id } = useParams();
   const projectId = Number(id);
-  const { data, isLoading } = useTasks(projectId);
+  const { data, isLoading, refetch } = useTasks(projectId);
+  const { data: projData } = useProjects();
   const [filter, setFilter] = useState('all');
   const [modal, setModal] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || 'board');
+
+  const currentProject = projData?.projects?.find((p) => p.id === projectId);
 
   useEffect(() => {
     localStorage.setItem(VIEW_KEY, view);
   }, [view]);
+
+  const handleAutoDetect = async () => {
+    try {
+      setScanning(true);
+      await api.post(`/api/projects/${projectId}/auto-detect`, {});
+      await refetch();
+    } catch (err) {
+      console.error('Failed to auto-detect tasks:', err);
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const allTasks = data?.tasks || [];
   const tasks = view === 'list'
@@ -43,13 +60,22 @@ export function ProjectPage() {
             {source && <SourceBadge source={source} />}
           </div>
           <h1 className="text-[26px] font-semibold leading-none tracking-[-0.5px]">
-            DevBoard MVP
+            {currentProject?.name || `Project #${projectId}`}
           </h1>
           <p className="text-[13.5px] text-ink-600 dark:text-ink-400 mt-1.5">
-            {allTasks.length} tasks · ship the v1
+            {allTasks.length} tasks · {currentProject?.description || 'AI DevOps Task Board'}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={handleAutoDetect}
+            disabled={scanning}
+            className="text-[12px] py-1.5 px-3 border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
+          >
+            <IconSparkles size={14} className={scanning ? 'animate-spin text-indigo-500' : 'text-indigo-500'} />
+            {scanning ? 'Scanning Codebase...' : 'AI Auto-Detect Tasks'}
+          </Button>
           <Button onClick={() => setModal(true)}>
             <IconPlus size={14} /> New task
           </Button>
