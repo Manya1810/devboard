@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { TaskList } from '../components/tasks/TaskList';
 import { TaskCreateModal } from '../components/tasks/TaskCreateModal';
 import { KanbanBoard } from '../components/tasks/KanbanBoard';
+import { PipelineStatusCard } from '../components/devops/PipelineStatusCard';
 import { api } from '../api/client';
 
 const STATUSES = ['all', 'todo', 'in_progress', 'blocked', 'done'];
@@ -160,28 +161,12 @@ export function ProjectPage() {
         </div>
       </header>
 
-      {/* DevSecOps CI/CD Pipeline Status Bar */}
-      <div className="p-3 px-4 rounded-xl border border-white/10 bg-[#0e131f] flex items-center justify-between gap-4 flex-wrap text-xs shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-semibold text-white flex items-center gap-1.5">
-            <IconShieldCheck size={16} className="text-emerald-400" /> DevSecOps CI/CD Pipeline:
-          </span>
-          <span className="text-emerald-400 font-mono font-medium">11/11 Checks Passed</span>
-          <span className="text-ink-400 hidden sm:inline">•</span>
-          <span className="text-ink-400 font-mono hidden sm:inline">SAST, Tests, Hadolint, Trivy, Gitleaks, DAST</span>
-        </div>
-
-        <a
-          href={actionsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-ink-200 hover:text-white border border-white/10 transition font-mono text-[11px]"
-        >
-          <span>View GitHub Actions Pipeline</span>
-          <IconExternalLink size={12} />
-        </a>
-      </div>
+      {/* DevSecOps CI/CD Pipeline & Automated Testing Card */}
+      <PipelineStatusCard
+        repoUrl={repoUrl}
+        projectName={currentProject?.name || `Project #${projectId}`}
+        isPrimary={projectId === 1}
+      />
 
       {/* Sprint Progress & Target Completion Estimate Bar */}
       <div className="p-3.5 rounded-xl border border-ink-100 dark:border-white/10 bg-white dark:bg-[#1c1c1f] shadow-sm space-y-2 db-rise">
