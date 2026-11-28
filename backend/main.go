@@ -36,11 +36,17 @@ type Task struct {
 }
 
 type Project struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	OwnerID     *int   `json:"owner_id"`
-	CreatedAt   string `json:"created_at"`
+	ID              int    `json:"id"`
+	Name            string `json:"name"`
+	Description     string `json:"description"`
+	OwnerID         *int   `json:"owner_id"`
+	CreatedAt       string `json:"created_at"`
+	TotalTasks      int    `json:"total_tasks"`
+	DoneTasks       int    `json:"done_tasks"`
+	InProgressTasks int    `json:"in_progress_tasks"`
+	BlockedTasks    int    `json:"blocked_tasks"`
+	TodoTasks       int    `json:"todo_tasks"`
+	CompletionPct   int    `json:"completion_pct"`
 }
 
 func main() {
@@ -98,8 +104,21 @@ func main() {
 
 func listProjects(c *gin.Context) {
 	rows, err := db.Query(
-		`SELECT id, name, COALESCE(description,''), owner_id, created_at
-		   FROM projects ORDER BY id`)
+		`SELECT 
+			p.id, 
+			p.name, 
+			COALESCE(p.description,''), 
+			p.owner_id, 
+			p.created_at,
+			COUNT(t.id) AS total_tasks,
+			COUNT(CASE WHEN t.status = 'done' THEN 1 END) AS done_tasks,
+			COUNT(CASE WHEN t.status = 'in_progress' THEN 1 END) AS in_progress_tasks,
+			COUNT(CASE WHEN t.status = 'blocked' THEN 1 END) AS blocked_tasks,
+			COUNT(CASE WHEN t.status = 'todo' THEN 1 END) AS todo_tasks
+		   FROM projects p
+		   LEFT JOIN tasks t ON t.project_id = p.id
+		   GROUP BY p.id, p.name, p.description, p.owner_id, p.created_at
+		   ORDER BY p.id`)
 	if err != nil {
 		fail(c, err)
 		return
@@ -110,11 +129,19 @@ func listProjects(c *gin.Context) {
 	for rows.Next() {
 		var p Project
 		var created time.Time
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.OwnerID, &created); err != nil {
+		if err := rows.Scan(
+			&p.ID, &p.Name, &p.Description, &p.OwnerID, &created,
+			&p.TotalTasks, &p.DoneTasks, &p.InProgressTasks, &p.BlockedTasks, &p.TodoTasks,
+		); err != nil {
 			fail(c, err)
 			return
 		}
 		p.CreatedAt = created.Format(time.RFC3339)
+		if p.TotalTasks > 0 {
+			p.CompletionPct = int((float64(p.DoneTasks) / float64(p.TotalTasks)) * 100)
+		} else {
+			p.CompletionPct = 0
+		}
 		projects = append(projects, p)
 	}
 	c.JSON(http.StatusOK, gin.H{"projects": projects})
@@ -282,12 +309,19 @@ func autoDetectTasksForProject(projectID int, projectName string) (int, error) {
 }
 
 func listTasks(c *gin.Context) {
-	projectID, err := strconv.Atoi(c.Query("project_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "project_id is required"})
-		return
+	pidStr := c.Query("project_id")
+	var rows *sql.Rows
+	var err error
+	if pidStr != "" && pidStr != "all" {
+		projectID, errConv := strconv.Atoi(pidStr)
+		if errConv != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid project_id"})
+			return
+		}
+		rows, err = db.Query(taskSelect+` WHERE project_id = $1 ORDER BY id`, projectID)
+	} else {
+		rows, err = db.Query(taskSelect+` ORDER BY id DESC`)
 	}
-	rows, err := db.Query(taskSelect+` WHERE project_id = $1 ORDER BY id`, projectID)
 	if err != nil {
 		fail(c, err)
 		return

@@ -13,10 +13,10 @@ export function useProjects() {
 }
 
 export function useTasks(projectId) {
+  const isAll = !projectId || projectId === 'all';
   return useQuery({
-    queryKey: ['tasks', projectId],
-    queryFn: () => api.get(`/api/tasks?project_id=${projectId}`),
-    enabled: !!projectId,
+    queryKey: ['tasks', projectId || 'all'],
+    queryFn: () => api.get(isAll ? '/api/tasks' : `/api/tasks?project_id=${projectId}`),
   });
 }
 
