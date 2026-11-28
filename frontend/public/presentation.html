@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevBoard — An AI-powered DevOps Task Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #121926;
+      --bg-slide-dark: #121a29;
+      --bg-light: #f8fafc;
+      --card-bg-light: #ffffff;
+      --border-light: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent-teal: #0d9488;
+      --accent-emerald: #059669;
+      --accent-indigo: #4f46e5;
+      --accent-violet: #7c3aed;
+      --accent-rose: #e11d48;
+      --accent-amber: #d97706;
+      --tag-bg: #ecfdf5;
+      --tag-border: #a7f3d0;
+      --tag-text: #065f46;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b0f17;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top presentation bar */
+    .top-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      background: rgba(18, 25, 38, 0.95);
+      backdrop-blur: 8px;
+      border-b: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      font-size: 13px;
+      z-index: 100;
+    }
+
+    .top-controls .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .top-controls .brand-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(13, 148, 136, 0.2);
+      color: #2dd4bf;
+      border: 1px solid rgba(45, 212, 191, 0.3);
+    }
+
+    .app-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      transition: all 0.2s;
+    }
+
+    .app-link:hover {
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    /* Slide container */
+    .slide-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 24px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1160px;
+      min-height: 650px;
+      border-radius: 20px;
+      position: relative;
+      animation: fadeIn 0.3s ease-out;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .slide.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; border-color: rgba(255, 255, 255, 0.2); transform: translateY(0); }
+    }
+
+    /* Theme 1: Dark Navy (Slides 1 & 11) */
+    .slide-navy {
+      background: #141c2b;
+      color: #ffffff;
+      padding: 64px 72px;
+      justify-content: center;
+    }
+
+    /* Theme 2: Clean White (Slides 2-10) */
+    .slide-white {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 52px 64px;
+    }
+
+    /* Slide Titles */
+    .serif-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 64px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .page-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 44px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 24px;
+      letter-spacing: -0.01em;
+    }
+
+    /* Slide Footers */
+    .slide-footer-num {
+      position: absolute;
+      bottom: 24px;
+      right: 36px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    /* Card styling (Slides 2, 3, 7, 8, 9, 10) */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 12px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-top: 12px;
+    }
+
+    .card-box {
+      background: #f1f5f9;
+      border-radius: 14px;
+      padding: 32px 28px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #e2e8f0;
+    }
+
+    .card-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #0d9488;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .card-text {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #475569;
+    }
+
+    .highlight-strip {
+      margin-top: 36px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0d9488;
+      padding: 14px 20px;
+      background: #f0fdfa;
+      border-left: 4px solid #0d9488;
+      border-radius: 0 10px 10px 0;
+    }
+
+    /* Tables (Slides 4 & 5) */
+    .table-container {
+      margin-top: 8px;
+      overflow-x: auto;
+    }
+
+    .review-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .review-table th, .review-table td {
+      border: 1.5px solid #0f172a;
+      padding: 12px 14px;
+      vertical-align: top;
+    }
+
+    .review-table th {
+      background: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .review-table td.col-new {
+      font-weight: 600;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Flow Stages (Slide 7) */
+    .flow-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .stage-pill {
+      flex: 1;
+      padding: 14px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .stage-pill.done {
+      background: #0d9488;
+      color: #ffffff;
+    }
+
+    .flow-arrow {
+      font-size: 20px;
+      color: #0f172a;
+      font-weight: bold;
+    }
+
+    /* Before vs After (Slide 8) */
+    .split-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      margin-top: 16px;
+    }
+
+    .compare-card {
+      border-radius: 16px;
+      padding: 36px;
+    }
+
+    .compare-card.before {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .compare-card.after {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+    }
+
+    .compare-card h3 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 32px;
+      margin-bottom: 24px;
+    }
+
+    .compare-card.before h3 { color: #475569; }
+    .compare-card.after h3 { color: #0d9488; }
+
+    .bullet-list {
+      list-style: none;
+      space-y: 16px;
+    }
+
+    .bullet-list li {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #334155;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .bullet-list li::before {
+      content: "•";
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .compare-card.before li::before { color: #64748b; }
+    .compare-card.after li::before { color: #0d9488; }
+
+    /* Deliver on Time (Slide 9) */
+    .row-card {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 24px;
+      margin-bottom: 14px;
+    }
+
+    .row-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #0d9488;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      shrink: 0;
+    }
+
+    .row-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      width: 220px;
+      shrink: 0;
+    }
+
+    .row-desc {
+      font-size: 15px;
+      color: #475569;
+    }
+
+    /* Future Goals (Slide 10) */
+    .goal-card {
+      background: #ffffff;
+      border-left: 5px solid #0d9488;
+      border-radius: 0 12px 12px 0;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      background: #f8fafc;
+    }
+
+    .goal-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0d9488;
+      margin-bottom: 8px;
+    }
+
+    .goal-text {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #334155;
+    }
+
+    /* Architecture Diagram (Slide 6) */
+    .arch-diagram-wrap {
+      margin-top: 6px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .arch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .arch-group {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #f8fafc;
+      flex: 1;
+    }
+
+    .arch-group-title {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #475569;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+    }
+
+    .arch-item {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 8px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Navigation at Bottom */
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1160px;
+      margin: 0 auto 24px;
+      width: 100%;
+      padding: 0 24px;
+    }
+
+    .nav-btn {
+      padding: 10px 22px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .counter {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .dots-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .dot.active {
+      width: 24px;
+      border-radius: 4px;
+      background: #0d9488;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top bar -->
+  <div class="top-controls">
+    <div class="brand">
+      <span>DevBoard Presentation</span>
+      <span class="brand-badge">FINAL YEAR PROJECT</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <span style="font-size: 12px; color: #64748b;">Use ← / → Arrow Keys to Navigate</span>
+      <a href="http://localhost:8080" class="app-link" target="_blank">
+        Open Live DevBoard App ↗
+      </a>
+    </div>
+  </div>
+
+  <div class="slide-wrapper">
+
+    <!-- SLIDE 1: TITLE SLIDE -->
+    <div class="slide slide-navy active" id="slide-1">
+      <div style="max-width: 860px; margin: 0 auto; text-align: left; width: 100%;">
+        <h1 class="serif-title" style="font-size: 72px; margin-bottom: 12px;">DevBoard</h1>
+        <p style="font-size: 26px; color: #cbd5e1; font-weight: 400; margin-bottom: 72px;">
+          An AI-powered DevOps task board
+        </p>
+
+        <div style="margin-top: 48px; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 32px;">
+          <div style="font-size: 18px; color: #e2e8f0; font-weight: 600; margin-bottom: 8px;">
+            Presented by :
+          </div>
+          <div style="font-size: 20px; font-weight: 700; color: #ffffff; line-height: 1.8;">
+            Manya<br>
+            Rohit<br>
+            Neeraz
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer-num">1</div>
+    </div>
+
+    <!-- SLIDE 2: WHY DEVBOARD? -->
+    <div class="slide slide-white" id="slide-2">
+      <h2 class="page-title">Why DevBoard?</h2>
+      
+      <div class="grid-3">
+        <div class="card-box">
+          <div class="card-badge">1</div>
+          <h3 class="card-title">Tasks are scattered</h3>
+          <p class="card-text">
+            Work lives in chats, notes and heads, so nobody sees what is blocked.
+          </p>
+        </div>
+
+        <div class="card-box">
+          <div class="card-badge">2</div>
+          <h3 class="card-title">Failures are confusing</h3>
+          <p class="card-text">
+            A pod crashes or a build fails, and someone spends hours reading raw logs.
+          </p>
+        </div>
+
+        <div class="card-box">
+          <div class="card-badge">3</div>
+          <h3 class="card-title">Releases are risky</h3>
+          <p class="card-text">
+            Manual builds and late security checks mean surprises on release day.
+          </p>
+        </div>
+      </div>
+
+      <div class="highlight-strip">
+        DevBoard puts the tasks, the pipeline and an AI helper in one place.
+      </div>
+      <div class="slide-footer-num">2</div>
+    </div>
+
+    <!-- SLIDE 3: WHAT WE BUILT -->
+    <div class="slide slide-white" id="slide-3">
+      <h2 class="page-title">What we built</h2>
+
+      <div class="grid-3" style="margin-top: 24px;">
+        <div class="card-box" style="padding: 40px 32px;">
+          <h3 class="card-title" style="font-size: 24px; margin-bottom: 20px;">Task board</h3>
+          <p class="card-text" style="font-size: 16px; line-height: 1.7;">
+            Projects, Kanban board, priorities, due dates and quick search.
+          </p>
+        </div>
+
+        <div class="card-box" style="padding: 40px 32px; background: #f0fdfa; border-color: #99f6e4;">
+          <h3 class="card-title" style="font-size: 24px; color: #0d9488; margin-bottom: 20px;">AI Copilot</h3>
+          <p class="card-text" style="font-size: 16px; line-height: 1.7;">
+            Reads failure logs, suggests fixes, writes configs, audits board health.
+          </p>
+        </div>
+
+        <div class="card-box" style="padding: 40px 32px;">
+          <h3 class="card-title" style="font-size: 24px; margin-bottom: 20px;">DevSecOps pipeline</h3>
+          <p class="card-text" style="font-size: 16px; line-height: 1.7;">
+            Automatic tests and security scans, then Docker and Kubernetes deploy.
+          </p>
+        </div>
+      </div>
+      <div class="slide-footer-num">3</div>
+    </div>
+
+    <!-- SLIDE 4: LITERATURE REVIEW (PART 1) -->
+    <div class="slide slide-white" id="slide-4">
+      <h2 class="page-title" style="font-size: 38px; margin-bottom: 16px;">Literature review</h2>
+
+      <div class="table-container">
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th style="width: 20%;">Research paper</th>
+              <th style="width: 14%;">Company</th>
+              <th style="width: 25%;">What has been done</th>
+              <th style="width: 20%;">What we are doing</th>
+              <th style="width: 21%;">What is new in DevBoard</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong>1. AIOpsLab</strong><br>
+                Chen et al., MLSys 2025<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2501.06706</span>
+              </td>
+              <td>Microsoft (with UIUC, UC Berkeley, IISc)</td>
+              <td>
+                A framework that deploys microservice systems, injects faults and benchmarks AI agents on detecting, diagnosing and fixing cloud incidents (48 test problems).
+              </td>
+              <td>
+                AI Copilot reads failing build and pod logs and suggests the cause and the fix.
+              </td>
+              <td class="col-new">
+                Works inside a real pipeline, not a test bench. The AI result becomes a task on the Kanban board that the team can act on.
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <strong>2. RCACopilot</strong><br>
+                Chen et al., EuroSys 2024<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2305.15778</span>
+              </td>
+              <td>Microsoft</td>
+              <td>
+                On-call system that collects diagnostic data and uses an LLM to predict the root cause of a cloud incident and explain it. Used inside Microsoft.
+              </td>
+              <td>
+                Copilot explains CI/CD and Kubernetes failures in simple words.
+              </td>
+              <td class="col-new">
+                The explanation is not the end point. It is saved as a task with priority, status and due date, so a failure is tracked until it is Done.
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <strong>3. Recommending Root-Cause and Mitigation Steps using LLMs</strong><br>
+                Ahmed et al., ICSE 2023<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2301.03797</span>
+              </td>
+              <td>Microsoft</td>
+              <td>
+                Large study of GPT-3.x on 40,000+ real incidents: how well LLMs recommend a root cause and mitigation steps.
+              </td>
+              <td>
+                Gemini-based Copilot suggests fixes and writes configuration files from failing logs.
+              </td>
+              <td class="col-new">
+                Goes from advice to action: it writes the config and creates the task, and audits the board with a risk score and bottlenecks.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer-num">4</div>
+    </div>
+
+    <!-- SLIDE 5: LITERATURE REVIEW (PART 2) -->
+    <div class="slide slide-white" id="slide-5">
+      <h2 class="page-title" style="font-size: 38px; margin-bottom: 16px;">Literature review</h2>
+
+      <div class="table-container">
+        <table class="review-table">
+          <thead>
+            <tr>
+              <th style="width: 20%;">Research paper</th>
+              <th style="width: 14%;">Company</th>
+              <th style="width: 25%;">What has been done</th>
+              <th style="width: 20%;">What we are doing</th>
+              <th style="width: 21%;">What is new in DevBoard</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong>4. HULA: Human-in-the-Loop Software Development Agents</strong><br>
+                Takerngsaksiri et al., ICSE-SEIP 2025<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2411.12924</span>
+              </td>
+              <td>Atlassian (Jira) (with Monash, Melbourne)</td>
+              <td>
+                LLM agents inside Jira (planner, coder, human reviewer) that plan and write code to resolve Jira issues. Tested on 663 real issues.
+              </td>
+              <td>
+                AI creates tasks from failing logs and checks board health: delays, blocked work, risk score.
+              </td>
+              <td class="col-new">
+                HULA targets coding tasks. DevBoard targets DevOps: pipeline, build and security failures turn into tasks automatically.
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <strong>5. Vexed by VEX Tools: Consistency of Container Vulnerability Scanners</strong><br>
+                Churakova, Ekstedt, Schmid, 2025<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2503.14388</span>
+              </td>
+              <td>KTH (tools by Aqua, Docker, Snyk, Anchore)</td>
+              <td>
+                Compared scanners (Trivy, Grype, Docker Scout, Snyk and others) on the same container images and found they report very different vulnerabilities.
+              </td>
+              <td>
+                Pipeline runs automatic security scans, then builds the Docker image and deploys to Kubernetes.
+              </td>
+              <td class="col-new">
+                Because scanner output is hard to read and inconsistent, DevBoard has the AI explain a failed scan in plain words and add it to the board.
+              </td>
+            </tr>
+
+            <tr>
+              <td>
+                <strong>6. Impact of AI on Developer Productivity: Evidence from GitHub Copilot</strong><br>
+                Peng et al., 2023<br>
+                <span style="font-size: 11px; color: #64748b;">arXiv:2302.06590</span>
+              </td>
+              <td>Microsoft Research and GitHub</td>
+              <td>
+                Controlled experiment: developers using Copilot finished a coding task 55.8% faster than those without it.
+              </td>
+              <td>
+                AI helps with errors, configuration and task creation across the DevOps flow.
+              </td>
+              <td class="col-new">
+                This study covers writing code. DevBoard applies AI to the operations side: failures, security, deployment and task management.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer-num">5</div>
+    </div>
+
+    <!-- SLIDE 6: METHODOLOGY (ARCHITECTURE DIAGRAM) -->
+    <div class="slide slide-white" id="slide-6">
+      <h2 class="page-title" style="text-align: center; margin-bottom: 12px;">Methodology</h2>
+
+      <div class="arch-diagram-wrap">
+        <!-- Step 1: Push -> Repo -> GitHub Actions -->
+        <div style="display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 6px;">
+          <div style="border: 1.5px solid #0f172a; border-radius: 8px; padding: 6px 16px; font-weight: 700; font-size: 12px; background: #ffffff;">
+            👤 Developer
+          </div>
+          <span style="font-size: 12px; font-weight: 700; color: #475569;">── git push ──▶</span>
+          <div style="border: 1.5px solid #0f172a; border-radius: 8px; padding: 6px 16px; font-weight: 700; font-size: 12px; background: #ffffff;">
+            🐙 GitHub Repository
+          </div>
+          <span style="font-size: 12px; font-weight: 700; color: #475569;">──▶</span>
+          <div style="border: 2px solid #0d9488; border-radius: 8px; padding: 6px 18px; font-weight: 700; font-size: 12px; background: #f0fdfa; color: #0d9488;">
+            ⚙️ GitHub Actions (CI/CD Pipeline)
+          </div>
+        </div>
+
+        <!-- Pipeline Stages Row -->
+        <div class="arch-row">
+          <div class="arch-group">
+            <div class="arch-group-title">Code Quality</div>
+            <div class="arch-item">📄 ESLint (Frontend)</div>
+            <div class="arch-item">📄 go fmt / go vet (Backend)</div>
+          </div>
+
+          <div class="arch-group">
+            <div class="arch-group-title">Testing</div>
+            <div class="arch-item">⚛️ Frontend Tests (npm test)</div>
+            <div class="arch-item">🐹 Backend Tests (go test)</div>
+          </div>
+
+          <div class="arch-group" style="flex: 1.4;">
+            <div class="arch-group-title">Security (Source Code & Deps)</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+              <div class="arch-item">🔒 Gitleaks (Secrets)</div>
+              <div class="arch-item">📦 npm audit (Frontend)</div>
+              <div class="arch-item">🐹 govulncheck (Go)</div>
+              <div class="arch-item">🔍 SonarQube (SAST)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Docker Build & Security Row -->
+        <div class="arch-row">
+          <div class="arch-group" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #ffffff;">
+            <div style="font-weight: 700; font-size: 12px;">Docker Security & Build:</div>
+            <div class="arch-item">📄 Hadolint (Dockerfile Scan)</div>
+            <span style="font-weight: bold;">➔</span>
+            <div class="arch-item">🐳 Docker Build (Frontend & Backend)</div>
+            <span style="font-weight: bold;">➔</span>
+            <div class="arch-item">🛡️ Trivy (Container Vulnerability Scan)</div>
+            <span style="font-weight: bold;">➔</span>
+            <div style="padding: 4px 10px; background: #f0fdf4; border: 1.5px solid #22c55e; border-radius: 6px; font-size: 11px; font-weight: 700; color: #16a34a;">
+              Checks Pass? ✅
+            </div>
+            <span style="font-weight: bold;">➔</span>
+            <div class="arch-item" style="background: #eff6ff; border-color: #3b82f6;">
+              🐳 Docker Hub (Push Images)
+            </div>
+          </div>
+        </div>
+
+        <!-- Deploy & Runtime Row -->
+        <div class="arch-row">
+          <div style="flex: 1.2; border: 1.5px solid #0f172a; border-radius: 10px; padding: 10px 14px; background: #f8fafc;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+              🚀 Deployed Application (Docker Compose / K8s)
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div class="arch-item" style="flex: 1;">🌐 Frontend (React)</div>
+              <span>➔</span>
+              <div class="arch-item" style="flex: 1;">⚙️ Backend (Go/Gin)</div>
+              <span>➔</span>
+              <div class="arch-item" style="flex: 1;">🗄️ Database (PostgreSQL)</div>
+            </div>
+          </div>
+
+          <div style="flex: 1.4; border: 2px solid #7c3aed; border-radius: 10px; padding: 10px 14px; background: #faf5ff;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6d28d9; margin-bottom: 6px;">
+              🤖 AI Layer (DevOps Intelligence Engine)
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
+              <div class="arch-item" style="font-size: 10.5px; padding: 4px 6px;">🔍 Log Analysis</div>
+              <div class="arch-item" style="font-size: 10.5px; padding: 4px 6px;">📝 Task Gen</div>
+              <div class="arch-item" style="font-size: 10.5px; padding: 4px 6px;">📊 Board Health</div>
+              <div class="arch-item" style="font-size: 10.5px; padding: 4px 6px;">💬 AI Chat</div>
+            </div>
+          </div>
+
+          <div style="border: 1.5px solid #0f172a; border-radius: 10px; padding: 8px 12px; background: #ffffff; text-align: center;">
+            <div style="font-size: 11px; font-weight: 700;">🛡️ OWASP ZAP</div>
+            <div style="font-size: 10px; color: #64748b;">(DAST Scan)</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer-num">6</div>
+    </div>
+
+    <!-- SLIDE 7: TASKS AND WORKFLOW -->
+    <div class="slide slide-white" id="slide-7">
+      <h2 class="page-title" style="margin-bottom: 8px;">Tasks and workflow</h2>
+      <p style="font-size: 18px; color: #475569; margin-bottom: 28px;">
+        Every task moves through four stages
+      </p>
+
+      <!-- 4 Stages -->
+      <div class="flow-bar">
+        <div class="stage-pill">To do</div>
+        <div class="flow-arrow">➔</div>
+        <div class="stage-pill">In progress</div>
+        <div class="flow-arrow">➔</div>
+        <div class="stage-pill">Blocked</div>
+        <div class="flow-arrow">➔</div>
+        <div class="stage-pill done">Done</div>
+      </div>
+
+      <!-- 4 Actions -->
+      <div class="grid-4" style="margin-top: 24px;">
+        <div class="card-box" style="padding: 24px 20px;">
+          <div class="card-badge">1</div>
+          <h3 class="card-title" style="font-size: 20px;">Create</h3>
+          <p class="card-text" style="font-size: 14px;">
+            Add a task by hand, or let AI suggest one from a failing log.
+          </p>
+        </div>
+
+        <div class="card-box" style="padding: 24px 20px;">
+          <div class="card-badge">2</div>
+          <h3 class="card-title" style="font-size: 20px;">Update</h3>
+          <p class="card-text" style="font-size: 14px;">
+            Move it across the board. The change is saved through the API.
+          </p>
+        </div>
+
+        <div class="card-box" style="padding: 24px 20px;">
+          <div class="card-badge">3</div>
+          <h3 class="card-title" style="font-size: 20px;">Store</h3>
+          <p class="card-text" style="font-size: 14px;">
+            Postgres keeps it, with priority, due date and last-updated time.
+          </p>
+        </div>
+
+        <div class="card-box" style="padding: 24px 20px;">
+          <div class="card-badge">4</div>
+          <h3 class="card-title" style="font-size: 20px;">Audit</h3>
+          <p class="card-text" style="font-size: 14px;">
+            AI reads the board and gives a risk score and bottlenecks.
+          </p>
+        </div>
+      </div>
+      <div class="slide-footer-num">7</div>
+    </div>
+
+    <!-- SLIDE 8: BEFORE DEVOPS VS AFTER DEVOPS -->
+    <div class="slide slide-white" id="slide-8">
+      <h2 class="page-title">Before DevOps vs after DevOps</h2>
+
+      <div class="split-col">
+        <div class="compare-card before">
+          <h3>Before</h3>
+          <ul class="bullet-list">
+            <li>Builds done by hand, 'works on my machine'</li>
+            <li>Bugs and vulnerabilities found late</li>
+            <li>Deploy steps typed manually</li>
+            <li>Raw logs read line by line</li>
+            <li>Progress known only by asking people</li>
+          </ul>
+        </div>
+
+        <div class="compare-card after">
+          <h3>After</h3>
+          <ul class="bullet-list">
+            <li>Every push is built and tested automatically</li>
+            <li>Secrets and risky packages caught early</li>
+            <li>One command: docker compose up</li>
+            <li>AI explains the failure and the fix</li>
+            <li>Board shows blocked tasks and risk score</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer-num">8</div>
+    </div>
+
+    <!-- SLIDE 9: HOW THIS HELPS THE COMPANY DELIVER ON TIME -->
+    <div class="slide slide-white" id="slide-9">
+      <h2 class="page-title">How this helps the company deliver on time</h2>
+
+      <div style="margin-top: 24px;">
+        <div class="row-card">
+          <div class="row-badge">1</div>
+          <div class="row-title">Faster fixes</div>
+          <div class="row-desc">Less time reading logs. The AI points to the cause and the fix.</div>
+        </div>
+
+        <div class="row-card">
+          <div class="row-badge">2</div>
+          <div class="row-title">Fewer surprises</div>
+          <div class="row-desc">Issues are caught in the pipeline, not on release day.</div>
+        </div>
+
+        <div class="row-card">
+          <div class="row-badge">3</div>
+          <div class="row-title">Clear visibility</div>
+          <div class="row-desc">Managers see blocked work and risk early, and can act before a deadline slips.</div>
+        </div>
+
+        <div class="row-card">
+          <div class="row-badge">4</div>
+          <div class="row-title">Repeatable releases</div>
+          <div class="row-desc">Same container image everywhere, so deploys are predictable.</div>
+        </div>
+      </div>
+      <div class="slide-footer-num">9</div>
+    </div>
+
+    <!-- SLIDE 10: FUTURE GOALS -->
+    <div class="slide slide-white" id="slide-10">
+      <h2 class="page-title">Future goals</h2>
+
+      <div style="margin-top: 28px;">
+        <div class="goal-card">
+          <div class="goal-title">Integrate Docker Scout</div>
+          <div class="goal-text">
+            Integrate Docker Scout for advanced container vulnerability analysis, SBOM generation, security recommendations, and continuous image monitoring.
+          </div>
+        </div>
+
+        <div class="goal-card">
+          <div class="goal-title">Integration of Docker Model Runner</div>
+          <div class="goal-text">
+            Integrate Docker Model Runner to run local LLMs for log analysis, task generation, and DevOps assistance without depending entirely on cloud-based APIs such as Gemini.
+          </div>
+        </div>
+
+        <div class="goal-card">
+          <div class="goal-title">AI-Based Predictive DevOps</div>
+          <div class="goal-text">
+            Use historical logs, CI/CD results, and system metrics to predict potential failures, vulnerabilities, and performance issues before they affect production.
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer-num">10</div>
+    </div>
+
+    <!-- SLIDE 11: THANK YOU! -->
+    <div class="slide slide-navy" id="slide-11">
+      <div style="max-width: 860px; margin: 0 auto; text-align: center; width: 100%;">
+        <h1 class="serif-title" style="font-size: 80px; margin-bottom: 24px;">Thank you!</h1>
+        <p style="font-size: 22px; color: #cbd5e1; margin-bottom: 48px;">
+          DevBoard: An AI-powered DevOps task board
+        </p>
+
+        <div style="display: inline-block; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 16px; padding: 24px 48px;">
+          <div style="font-size: 14px; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; margin-bottom: 12px; font-weight: 700;">
+            Presented By
+          </div>
+          <div style="font-size: 22px; font-weight: 700; color: #ffffff; line-height: 1.8;">
+            Manya • Rohit • Neeraz
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer-num">11</div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation -->
+  <div class="nav-bar">
+    <button class="nav-btn" id="prevBtn" onclick="prevSlide()">
+      ← Previous
+    </button>
+
+    <div class="dots-container" id="dotsContainer">
+      <!-- Generated by JS -->
+    </div>
+
+    <div class="counter" id="slideCounter">
+      Slide 1 of 11
+    </div>
+
+    <button class="nav-btn" id="nextBtn" onclick="nextSlide()">
+      Next →
+    </button>
+  </div>
+
+  <script>
+    const totalSlides = 11;
+    let currentSlide = 1;
+
+    const dotsContainer = document.getElementById('dotsContainer');
+    for (let i = 1; i <= totalSlides; i++) {
+      const dot = document.createElement('div');
+      dot.className = `dot ${i === 1 ? 'active' : ''}`;
+      dot.onclick = () => goToSlide(i);
+      dotsContainer.appendChild(dot);
+    }
+
+    function updateView() {
+      for (let i = 1; i <= totalSlides; i++) {
+        const slide = document.getElementById(`slide-${i}`);
+        if (slide) {
+          slide.classList.toggle('active', i === currentSlide);
+        }
+      }
+
+      document.querySelectorAll('.dot').forEach((dot, idx) => {
+        dot.classList.toggle('active', idx + 1 === currentSlide);
+      });
+
+      document.getElementById('slideCounter').textContent = `Slide ${currentSlide} of ${totalSlides}`;
+      document.getElementById('prevBtn').disabled = currentSlide === 1;
+      document.getElementById('nextBtn').disabled = currentSlide === totalSlides;
+    }
+
+    function nextSlide() {
+      if (currentSlide < totalSlides) {
+        currentSlide++;
+        updateView();
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlide > 1) {
+        currentSlide--;
+        updateView();
+      }
+    }
+
+    function goToSlide(n) {
+      if (n >= 1 && n <= totalSlides) {
+        currentSlide = n;
+        updateView();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        prevSlide();
+      }
+    });
+
+    updateView();
+  </script>
+</body>
+</html>
