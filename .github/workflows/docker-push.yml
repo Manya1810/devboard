@@ -6,7 +6,6 @@ on:
 
 jobs:
     frontend:
-        # Github runner
         runs-on: ubuntu-latest
         strategy:
             fail-fast: false
@@ -14,18 +13,24 @@ jobs:
                 folders: ['backend','frontend']
         steps:
             - name: Checkout Code
-              uses: actions/checkout@v7
+              uses: actions/checkout@v4
 
             - name: Docker Setup [Login]
-              uses: docker/login-action@v4
+              if: ${{ vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+              continue-on-error: true
+              uses: docker/login-action@v3
               with:
                 username: ${{ vars.DOCKERHUB_USERNAME }}
                 password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-            - name: Docker Build and Push
-              uses: docker/build-push-action@v7
+            - name: Docker Build
+              run: docker build -t devboard-${{ matrix.folders}}:latest ./${{ matrix.folders}}
+
+            - name: Docker Push
+              if: ${{ vars.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+              continue-on-error: true
+              uses: docker/build-push-action@v6
               with:
                 context: ./${{ matrix.folders}}
                 push: true
                 tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-${{ matrix.folders}}:latest
-                

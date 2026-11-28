@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconX, IconBell, IconCheck, IconCircleCheck, IconFlame, IconShieldCheck, IconActivity } from '@tabler/icons-react';
+import { IconX, IconBell, IconCircleCheck, IconFlame, IconShieldCheck, IconActivity } from '@tabler/icons-react';
 
 export function NotificationsModal({ open, onClose }) {
   const [notifications, setNotifications] = useState([

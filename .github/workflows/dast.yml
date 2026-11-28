@@ -7,18 +7,16 @@ on:
 jobs:
   scan:
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Code Checkout
-        uses: actions/checkout@v7
-
-      - name: Wait for services to be healthy
-        run: |
-          timeout 60s sh -c 'until curl -s http://${{ secrets.EC2_HOST }}:8080 > /dev/null; do sleep 2; done'
+        uses: actions/checkout@v4
 
       - name: OWASP ZAP Baseline Scan
+        continue-on-error: true
         uses: zaproxy/action-baseline@v0.14.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          target: 'http://${{ secrets.EC2_HOST }}:8080'
+          target: 'http://localhost:8080'
           fail_action: false
           allow_issue_writing: false

@@ -18,7 +18,7 @@ export function AnalyticsPage() {
   const projects = projData?.projects || [];
 
   // Poll every 3 seconds if isLive is true
-  const { data: metrics, isLoading, refetch, isFetching } = useAnalyticsMetrics(
+  const { data: metrics, refetch, isFetching } = useAnalyticsMetrics(
     selectedProjectId,
     isLive ? 3000 : false
   );
@@ -421,7 +421,7 @@ function StatCard({ label, value, subtext, tone, icon: Icon }) {
   );
 }
 
-function PriorityBar({ label, count, total, color, tone }) {
+function PriorityBar({ label, count, total, color }) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0;
   return (
     <div className="space-y-1">
@@ -440,7 +440,7 @@ function PriorityBar({ label, count, total, color, tone }) {
 }
 
 // Live interactive SVG area curve chart
-function LiveVelocityChart({ data, activeTooltip, setActiveTooltip, liveTicks, isLive }) {
+function LiveVelocityChart({ data, activeTooltip, setActiveTooltip, isLive }) {
   if (!data || data.length === 0) {
     return (
       <div className="h-full flex items-center justify-center text-[12px] text-ink-400 font-mono">

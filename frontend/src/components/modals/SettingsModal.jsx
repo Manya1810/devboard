@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconX, IconCheck, IconSettings, IconBrandGithub, IconAdjustments, IconClock } from '@tabler/icons-react';
+import { IconX, IconCheck, IconSettings, IconBrandGithub } from '@tabler/icons-react';
 import { Button } from '../ui/Button';
 
 export function SettingsModal({ open, onClose }) {

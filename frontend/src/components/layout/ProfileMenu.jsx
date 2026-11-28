@@ -9,7 +9,7 @@ import { SettingsModal } from '../modals/SettingsModal';
 import { ShortcutsModal } from '../modals/ShortcutsModal';
 
 // Active project team profile
-const DEMO_USER = { name: 'Manya, Rohit & Neeraz', email: 'team@devboard.local' };
+const DEMO_USER = { name: 'Manya', email: 'manya.23cse@bmu.edu.in' };
 
 export function ProfileMenu() {
   const user = DEMO_USER;

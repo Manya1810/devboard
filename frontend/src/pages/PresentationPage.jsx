@@ -1,4 +1,4 @@
-import { IconExternalLink, IconArrowsMaximize, IconPresentation } from '@tabler/icons-react';
+import { IconExternalLink, IconPresentation } from '@tabler/icons-react';
 import { Button } from '../components/ui/Button';
 
 export function PresentationPage() {
