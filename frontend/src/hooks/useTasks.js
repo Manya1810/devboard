@@ -35,3 +35,21 @@ export function useUpdateTask(projectId) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks', projectId] }),
   });
 }
+
+export function useDeleteTask(projectId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => api.delete(`/api/tasks/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks', projectId] }),
+  });
+}
+
+export function useDeleteProject() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => api.delete(`/api/projects/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+}

@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TaskCard } from './TaskCard';
 import { useUpdateTask } from '../../hooks/useTasks';
+import { TaskDetailsModal } from '../modals/TaskDetailsModal';
 
 // Column order: discovery → done, left to right.
 // `stripe` is the 2px accent strip at the top of each column.
@@ -17,6 +18,7 @@ export function KanbanBoard({ projectId, tasks }) {
   const qc = useQueryClient();
   const [dragging, setDragging] = useState(null);
   const [hoverColumn, setHoverColumn] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
 
   const grouped = useMemo(() => {
     const out = Object.fromEntries(COLUMNS.map((c) => [c.id, []]));
@@ -136,6 +138,7 @@ export function KanbanBoard({ projectId, tasks }) {
                     showStatus={false}
                     onDragStart={handleDragStart(t)}
                     onDragEnd={handleDragEnd}
+                    onClick={() => setSelectedTask(t)}
                   />
                 </div>
               ))}
@@ -143,6 +146,14 @@ export function KanbanBoard({ projectId, tasks }) {
           </section>
         );
       })}
+
+      {/* Expandable Task Details Modal */}
+      <TaskDetailsModal
+        isOpen={!!selectedTask}
+        task={selectedTask}
+        projectId={projectId}
+        onClose={() => setSelectedTask(null)}
+      />
     </div>
   );
 }

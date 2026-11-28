@@ -74,10 +74,12 @@ func main() {
 
 	r.GET("/projects", listProjects)
 	r.POST("/projects", createProject)
+	r.DELETE("/projects/:id", deleteProject)
 	r.POST("/projects/:id/auto-detect", handleAutoDetectTasks)
 	r.GET("/tasks", listTasks)
 	r.POST("/tasks", createTask)
 	r.PATCH("/tasks/:id", updateTask)
+	r.DELETE("/tasks/:id", deleteTask)
 	r.GET("/search", searchTasks)
 	r.GET("/analytics/metrics", handleAnalyticsMetrics)
 
@@ -148,6 +150,27 @@ func createProject(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, p)
+}
+
+func deleteProject(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid project id"})
+		return
+	}
+	// Cascade delete tasks first
+	_, _ = db.Exec(`DELETE FROM tasks WHERE project_id = $1`, id)
+	result, err := db.Exec(`DELETE FROM projects WHERE id = $1`, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "deleted", "id": id})
 }
 
 func handleAutoDetectTasks(c *gin.Context) {
@@ -242,6 +265,13 @@ func autoDetectTasksForProject(projectID int, projectName string) (int, error) {
 
 	count := 0
 	for _, t := range detectedTasks {
+		// DEDUPLICATION: Prevent duplicate tasks if already detected or exists
+		var exists bool
+		_ = db.QueryRow(`SELECT EXISTS(SELECT 1 FROM tasks WHERE project_id = $1 AND title = $2)`, projectID, t.Title).Scan(&exists)
+		if exists {
+			continue
+		}
+
 		_, err := db.Exec(
 			`INSERT INTO tasks (title, description, project_id, status, priority)
 			 VALUES ($1, $2, $3, $4, $5)`,
@@ -354,6 +384,25 @@ func updateTask(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, task)
+}
+
+func deleteTask(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task id"})
+		return
+	}
+	result, err := db.Exec(`DELETE FROM tasks WHERE id = $1`, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "task not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "deleted", "id": id})
 }
 
 func searchTasks(c *gin.Context) {

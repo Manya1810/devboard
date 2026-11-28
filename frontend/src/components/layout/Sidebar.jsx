@@ -26,16 +26,23 @@ export function Sidebar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
-  const [connectedRepos, setConnectedRepos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('devboard.connected_repos');
-      return saved ? JSON.parse(saved) : [
-        { id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }
-      ];
-    } catch {
-      return [{ id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }];
-    }
-  });
+  // Dynamic Connected Repositories synced with active projects
+  const connectedRepos = useMemo(() => {
+    const list = [
+      { id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }
+    ];
+    projects.forEach((p) => {
+      if (p.id !== 1) {
+        const slug = p.name.toLowerCase().replace(/\s+/g, '-');
+        list.push({
+          id: p.id,
+          name: `Manya1810/${slug}`,
+          url: `https://github.com/Manya1810/${slug}`
+        });
+      }
+    });
+    return list;
+  }, [projects]);
 
   return (
     <>
