@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { IconX, IconBell, IconCircleCheck, IconFlame, IconShieldCheck, IconActivity } from '@tabler/icons-react';
 
 export function NotificationsModal({ open, onClose }) {
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   const [notifications, setNotifications] = useState([
     {
       id: 1,

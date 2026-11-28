@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { IconX, IconCheck, IconSettings, IconBrandGithub } from '@tabler/icons-react';
 import { Button } from '../ui/Button';
 
@@ -7,6 +7,15 @@ export function SettingsModal({ open, onClose }) {
   const [streamInterval, setStreamInterval] = useState('3s');
   const [repoUrl, setRepoUrl] = useState('https://github.com/Manya1810/devboard');
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -19,7 +28,12 @@ export function SettingsModal({ open, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+    >
       <div className="w-full max-w-md bg-white dark:bg-[#1c1c1f] rounded-2xl border border-ink-100 dark:border-white/10 shadow-2xl p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-ink-100 dark:border-white/10 pb-3">
           <div className="flex items-center gap-2">

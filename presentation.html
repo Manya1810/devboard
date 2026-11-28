@@ -1115,6 +1115,11 @@
       }
     }
 
+    window.addEventListener('message', (e) => {
+      if (e.data === 'nextSlide') nextSlide();
+      if (e.data === 'prevSlide') prevSlide();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === 'Space' || e.key === ' ') {
         e.preventDefault();

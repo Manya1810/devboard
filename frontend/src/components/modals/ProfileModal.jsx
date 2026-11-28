@@ -1,11 +1,26 @@
+import { useEffect } from 'react';
 import { IconX, IconExternalLink, IconBrandGithub, IconMail, IconCode, IconUsers } from '@tabler/icons-react';
 import { Button } from '../ui/Button';
 
 export function ProfileModal({ open, onClose }) {
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+    >
       <div className="w-full max-w-md bg-white dark:bg-[#1c1c1f] rounded-2xl border border-ink-100 dark:border-white/10 shadow-2xl overflow-hidden">
         {/* Header Banner */}
         <div className="h-24 bg-gradient-to-r from-teal-500 via-indigo-600 to-violet-600 relative p-4 flex items-start justify-end">

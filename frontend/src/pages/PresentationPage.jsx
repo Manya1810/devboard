@@ -1,7 +1,28 @@
+import { useRef, useEffect } from 'react';
 import { IconExternalLink, IconPresentation } from '@tabler/icons-react';
 import { Button } from '../components/ui/Button';
 
 export function PresentationPage() {
+  const iframeRef = useRef(null);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      const iframe = iframeRef.current;
+      if (!iframe || !iframe.contentWindow) return;
+
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Space') {
+        e.preventDefault();
+        iframe.contentWindow.postMessage('nextSlide', '*');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        iframe.contentWindow.postMessage('prevSlide', '*');
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const openNewTab = () => {
     window.open('/presentation.html', '_blank');
   };
@@ -36,6 +57,7 @@ export function PresentationPage() {
       {/* Embedded Slide Deck */}
       <div className="flex-1 w-full bg-slate-950">
         <iframe
+          ref={iframeRef}
           src="/presentation.html"
           title="DevBoard Project Presentation"
           className="w-full h-full border-0"
