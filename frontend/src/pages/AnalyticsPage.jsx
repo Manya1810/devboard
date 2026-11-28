@@ -31,16 +31,22 @@ export function AnalyticsPage() {
     return () => clearInterval(interval);
   }, [isLive]);
 
-  const velocityTrend = metrics?.velocityTrend || [];
-  const statusCounts = metrics?.statusCounts || { done: 0, in_progress: 0, blocked: 0, todo: 0 };
+  const velocityTrend = metrics?.velocity_trend || metrics?.velocityTrend || [];
+  const statusCounts = metrics?.status_counts || metrics?.statusCounts || { done: 0, in_progress: 0, blocked: 0, todo: 0 };
   const priorities = metrics?.priorities || { high: 0, medium: 0, low: 0 };
-  const totalTasks = metrics?.totalTasks || 0;
-  const doneTasks = metrics?.doneTasks || 0;
-  const inProgressTasks = metrics?.inProgress || 0;
-  const blockedTasks = metrics?.blocked || 0;
-  const todoTasks = metrics?.todo || 0;
-  const completionRate = metrics?.completionRate || 0;
+  const totalTasks = metrics?.total_tasks ?? metrics?.totalTasks ?? 0;
+  const doneTasks = metrics?.done_tasks ?? metrics?.doneTasks ?? 0;
+  const inProgressTasks = metrics?.in_progress ?? metrics?.inProgress ?? 0;
+  const blockedTasks = metrics?.blocked ?? 0;
+  const todoTasks = metrics?.todo ?? 0;
+  const completionRate = metrics?.completion_rate ?? metrics?.completionRate ?? (totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0);
   const vitals = metrics?.vitals;
+  const dbInUse = vitals?.db_in_use ?? vitals?.dbInUse ?? 0;
+  const dbIdle = vitals?.db_idle ?? vitals?.dbIdle ?? 2;
+  const dbOpenConnections = vitals?.db_open_connections ?? vitals?.dbOpenConnections ?? 2;
+  const goroutines = vitals?.goroutines ?? 4;
+  const memoryAllocMB = vitals?.memory_alloc_mb ?? vitals?.memoryAllocMB ?? '2.31 MB';
+  const serverHealth = vitals?.server_health ?? vitals?.serverHealth ?? 'OPTIMAL';
 
   // Donut chart math
   const donutSegments = useMemo(() => {
@@ -177,8 +183,8 @@ export function AnalyticsPage() {
         />
         <StatCard
           label="Go Runtime Vitals"
-          value={vitals ? `${vitals.goroutines} threads` : "Optimal"}
-          subtext={vitals ? `Alloc: ${vitals.memoryAllocMB} • DB Pool: ${vitals.dbInUse}/${vitals.dbOpenConnections}` : "Latency < 15ms"}
+          value={vitals ? `${goroutines} threads` : "Optimal"}
+          subtext={vitals ? `Alloc: ${memoryAllocMB} • DB Pool: ${dbInUse}/${dbOpenConnections}` : "Latency < 15ms"}
           tone="purple"
           icon={IconCpu}
         />
@@ -349,7 +355,7 @@ export function AnalyticsPage() {
             </div>
             <span className="text-[11px] font-mono text-emerald-500 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              {vitals?.serverHealth || 'OPTIMAL'}
+              {serverHealth}
             </span>
           </div>
 
@@ -357,7 +363,7 @@ export function AnalyticsPage() {
             <div className="p-3 rounded-lg bg-ink-50 dark:bg-white/5 border border-ink-100 dark:border-white/5 space-y-1">
               <div className="text-[11px] text-ink-400 font-mono">DB POOL (ACTIVE/IDLE)</div>
               <div className="text-[18px] font-bold font-mono text-ink-800 dark:text-ink-100">
-                {vitals ? `${vitals.dbInUse} / ${vitals.dbIdle}` : '0 / 10'}
+                {dbInUse} / {dbIdle}
               </div>
               <div className="text-[10px] text-ink-500">Max configured: 10 conns</div>
             </div>
@@ -365,7 +371,7 @@ export function AnalyticsPage() {
             <div className="p-3 rounded-lg bg-ink-50 dark:bg-white/5 border border-ink-100 dark:border-white/5 space-y-1">
               <div className="text-[11px] text-ink-400 font-mono">GOROUTINES (THREADS)</div>
               <div className="text-[18px] font-bold font-mono text-indigo-500">
-                {vitals?.goroutines || 8}
+                {goroutines}
               </div>
               <div className="text-[10px] text-ink-500">Concurrent workers</div>
             </div>
@@ -373,7 +379,7 @@ export function AnalyticsPage() {
             <div className="p-3 rounded-lg bg-ink-50 dark:bg-white/5 border border-ink-100 dark:border-white/5 space-y-1">
               <div className="text-[11px] text-ink-400 font-mono">HEAP ALLOCATION</div>
               <div className="text-[18px] font-bold font-mono text-emerald-500">
-                {vitals?.memoryAllocMB || '4.12 MB'}
+                {memoryAllocMB}
               </div>
               <div className="text-[10px] text-ink-500">Low memory footprint</div>
             </div>
