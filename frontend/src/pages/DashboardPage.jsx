@@ -51,7 +51,7 @@ export function DashboardPage() {
 
       {/* hero progress strip + chip stats */}
       <section className="db-rise db-rise-1 grid gap-3 lg:grid-cols-[2fr_3fr]">
-        <HeroProgress done={done} total={total} pct={pct} />
+        <HeroProgress done={done} total={total} pct={pct} projectName={projects[0]?.name || 'DevBoard'} />
         <div className="grid grid-cols-3 gap-3">
           <ChipStat label="In progress"  value={counts.in_progress || 0} icon={IconClock}        tone="accent"  />
           <ChipStat label="Blocked"      value={counts.blocked || 0}     icon={IconAlertCircle}  tone="danger"  />
@@ -101,7 +101,7 @@ export function DashboardPage() {
   );
 }
 
-function HeroProgress({ done, total, pct }) {
+function HeroProgress({ done, total, pct, projectName = 'DevBoard' }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-ink-100/80 dark:border-white/10
       bg-white dark:bg-[#1c1c1f] p-5">
@@ -122,7 +122,7 @@ function HeroProgress({ done, total, pct }) {
         </span>
       </div>
       <p className="mt-1 text-[13px] text-ink-600 dark:text-ink-400">
-        tasks completed in <span className="font-mono">DevBoard MVP</span>
+        tasks completed in <span className="font-mono">{projectName}</span>
       </p>
 
       {/* progress bar */}
