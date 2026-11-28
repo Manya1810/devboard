@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { IconX, IconBell, IconCircleCheck, IconFlame, IconShieldCheck, IconActivity } from '@tabler/icons-react';
+import {
+  IconX, IconBell, IconCircleCheck, IconFlame, IconShieldCheck,
+  IconActivity, IconAlertTriangle, IconGitBranch
+} from '@tabler/icons-react';
 
 export function NotificationsModal({ open, onClose }) {
   useEffect(() => {
@@ -13,19 +16,29 @@ export function NotificationsModal({ open, onClose }) {
 
   const [notifications, setNotifications] = useState([
     {
-      id: 1,
-      title: 'DevSecOps Pipeline Executed',
-      desc: 'GitHub Actions triggered automated tests and security scanners on branch main.',
+      id: 0,
+      title: '⚠️ 2-Day Milestone Warning: Sprint Deadline Approaching',
+      desc: 'Target completion date is July 15, 2026 (2 days away). Review active in-progress tasks to prevent delivery delay.',
       time: 'Just now',
-      icon: IconActivity,
+      icon: IconAlertTriangle,
+      color: 'text-amber-500',
+      unread: true,
+      urgent: true,
+    },
+    {
+      id: 1,
+      title: 'DevSecOps Pipeline Auto-Attached to Repositories',
+      desc: '11-stage CI/CD security workflows automatically linked to all connected GitHub repositories.',
+      time: '5m ago',
+      icon: IconGitBranch,
       color: 'text-indigo-500',
       unread: true,
     },
     {
       id: 2,
-      title: 'Trivy CVE Security Check',
-      desc: 'Base container images passed vulnerability scan threshold (0 critical).',
-      time: '12m ago',
+      title: 'Trivy CVE Container Scan Verified',
+      desc: 'Base container images passed vulnerability scan threshold (0 critical vulnerabilities).',
+      time: '18m ago',
       icon: IconShieldCheck,
       color: 'text-emerald-500',
       unread: true,
@@ -45,7 +58,7 @@ export function NotificationsModal({ open, onClose }) {
       desc: 'Sprint health risk score evaluated at 10/100 (Optimal).',
       time: '2h ago',
       icon: IconFlame,
-      color: 'text-amber-500',
+      color: 'text-violet-500',
       unread: false,
     },
   ]);

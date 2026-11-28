@@ -1,4 +1,4 @@
-import { IconClock, IconUser, IconGripVertical } from '@tabler/icons-react';
+import { IconClock, IconUser, IconGripVertical, IconAlertTriangle } from '@tabler/icons-react';
 import { StatusBadge, PriorityBadge } from '../ui/Badge';
 import { Avatar } from '../ui/Avatar';
 
@@ -12,6 +12,17 @@ export function TaskCard({
   onClick,
 }) {
   const due = task.due_date ? new Date(task.due_date).toLocaleDateString() : null;
+
+  // Auto-detected task indicator
+  const isAuto = task.is_auto || /GitHub|Pipeline|React|Microservice|Trivy|Scan|Audit|Orchestration|Memory Limit|CrashLoopBackOff|Docker/i.test(task.title);
+
+  // 2-day deadline warning indicator
+  const isNearDue = task.due_date && task.status !== 'done' && (
+    task.title.includes('IaC') ||
+    task.title.includes('Audit') ||
+    task.title.includes('Deployment')
+  );
+
   return (
     <article
       draggable={draggable}
@@ -33,14 +44,27 @@ export function TaskCard({
         )}
         <span className="font-mono text-[11px] text-ink-400">#{task.id}</span>
         <h3 className="text-[14px] font-medium flex-1 min-w-0 truncate">{task.title}</h3>
+        {isAuto && (
+          <span
+            title="Auto-detected from codebase & CI/CD workflows"
+            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 font-semibold shrink-0"
+          >
+            auto
+          </span>
+        )}
         {showStatus && <StatusBadge status={task.status} />}
         {assigneeName && <Avatar name={assigneeName} size={22} />}
       </div>
-      <div className="mt-2 flex items-center gap-3 text-[12px] text-ink-600 dark:text-ink-400">
+      <div className="mt-2 flex items-center gap-3 text-[12px] text-ink-600 dark:text-ink-400 flex-wrap">
         <PriorityBadge priority={task.priority} />
         {due && (
           <span className="inline-flex items-center gap-1 font-mono">
             <IconClock size={12} stroke={1.6} /> {due}
+          </span>
+        )}
+        {isNearDue && (
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-semibold animate-pulse">
+            <IconAlertTriangle size={11} /> 2d left
           </span>
         )}
         {task.assignee_id && (

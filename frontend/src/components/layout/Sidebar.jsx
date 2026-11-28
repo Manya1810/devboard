@@ -26,6 +26,16 @@ export function Sidebar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
+  const [connectedRepos, setConnectedRepos] = useState(() => {
+    try {
+      const saved = localStorage.getItem('devboard.connected_repos');
+      return saved ? JSON.parse(saved) : [
+        { id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }
+      ];
+    } catch {
+      return [{ id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }];
+    }
+  });
 
   return (
     <>
@@ -95,16 +105,23 @@ export function Sidebar() {
               <span className="text-[13px] flex-1">Settings</span>
             </button>
 
-            <a
-              href="https://github.com/Manya1810/devboard"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left"
-            >
-              <IconBrandGithub size={15} stroke={1.6} className="text-ink-500" />
-              <span className="text-[13px] flex-1">GitHub Repo</span>
-              <IconExternalLink size={12} className="text-ink-400" />
-            </a>
+            {/* Dynamic Connected GitHub Repositories */}
+            {connectedRepos.map((repo) => (
+              <a
+                key={repo.id}
+                href={repo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Open ${repo.url} in new tab`}
+                className="w-full h-8 px-3 flex items-center gap-2 rounded text-ink-900 dark:text-ink-100 hover:bg-ink-50 dark:hover:bg-white/5 transition text-left group"
+              >
+                <IconBrandGithub size={15} stroke={1.6} className="text-ink-500 group-hover:text-indigo-500 transition-colors shrink-0" />
+                <span className="text-[12px] font-mono flex-1 truncate text-ink-700 dark:text-ink-300">
+                  {repo.name}
+                </span>
+                <IconExternalLink size={12} className="text-ink-400 shrink-0" />
+              </a>
+            ))}
           </Section>
         </nav>
 
