@@ -26,22 +26,26 @@ export function Sidebar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
-  // Dynamic Connected Repositories synced with active projects
+  // Dynamic Connected Repositories synced with active projects (supports ANY GitHub owner/repo)
   const connectedRepos = useMemo(() => {
-    const list = [
-      { id: 1, name: 'Manya1810/devboard', url: 'https://github.com/Manya1810/devboard' }
-    ];
-    projects.forEach((p) => {
-      if (p.id !== 1) {
-        const slug = p.name.toLowerCase().replace(/\s+/g, '-');
-        list.push({
+    return projects.map((p) => {
+      const ghMatch = p.description?.match(/https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/);
+      if (ghMatch) {
+        const owner = ghMatch[1];
+        const repo = ghMatch[2].replace(/\.git$/, '');
+        return {
           id: p.id,
-          name: `Manya1810/${slug}`,
-          url: `https://github.com/Manya1810/${slug}`
-        });
+          name: `${owner}/${repo}`,
+          url: `https://github.com/${owner}/${repo}`,
+        };
       }
+      const slug = p.name.toLowerCase().replace(/\s+/g, '-');
+      return {
+        id: p.id,
+        name: p.id === 1 ? 'Manya1810/devboard' : `Manya1810/${slug}`,
+        url: p.id === 1 ? 'https://github.com/Manya1810/devboard' : `https://github.com/Manya1810/${slug}`,
+      };
     });
-    return list;
   }, [projects]);
 
   return (

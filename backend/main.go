@@ -72,6 +72,7 @@ func main() {
 		log.Fatalf("[backend] FATAL ping db: %v", err)
 	}
 	log.Println("[backend] connected to postgres")
+	ensurePipelineSchema()
 
 	r := gin.Default()
 
@@ -83,6 +84,10 @@ func main() {
 	r.POST("/projects", createProject)
 	r.DELETE("/projects/:id", deleteProject)
 	r.POST("/projects/:id/auto-detect", handleAutoDetectTasks)
+	r.GET("/projects/:id/pipeline", getProjectPipeline)
+	r.POST("/projects/:id/pipeline", updateProjectPipeline)
+	r.POST("/projects/:id/pipeline/run", triggerProjectPipelineRun)
+	r.GET("/pipelines/pending", listPendingPipelines)
 	r.GET("/tasks", listTasks)
 	r.POST("/tasks", createTask)
 	r.PATCH("/tasks/:id", updateTask)
@@ -172,6 +177,12 @@ func createProject(c *gin.Context) {
 		return
 	}
 	p.CreatedAt = created.Format(time.RFC3339)
+
+	// Immediately register a queued 11-stage CI/CD pipeline scan if a GitHub URL is attached
+	if repoURL, _, _ := extractGithubRepoURL(p.Description); repoURL != "" {
+		queued := buildQueuedPipeline(p.ID, repoURL)
+		_ = savePipelineRun(queued)
+	}
 
 	// Projects start clean without auto-generated tasks; user creates tasks manually
 	c.JSON(http.StatusCreated, p)

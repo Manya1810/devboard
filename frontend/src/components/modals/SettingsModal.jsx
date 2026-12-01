@@ -1,33 +1,45 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   IconX, IconCheck, IconSettings, IconBrandGithub, IconPlus,
-  IconTrash, IconSparkles, IconExternalLink, IconShieldCheck
+  IconTrash, IconExternalLink, IconShieldCheck, IconAlertCircle,
 } from '@tabler/icons-react';
 import { Button } from '../ui/Button';
 import { api } from '../../api/client';
+import { useProjects, useDeleteProject } from '../../hooks/useTasks';
 
 export function SettingsModal({ open, onClose }) {
   const [workspaceName, setWorkspaceName] = useState('DevBoard Workspace');
   const [streamInterval, setStreamInterval] = useState('3s');
   const [newRepoUrl, setNewRepoUrl] = useState('');
-  const [repos, setRepos] = useState(() => {
-    const saved = localStorage.getItem('devboard.connected_repos');
-    return saved ? JSON.parse(saved) : [
-      { id: 1, name: 'devboard', url: 'https://github.com/Manya1810/devboard', project: 'DevBoard Core', pipeline: '11 Checks Passing' },
-      { id: 2, name: 'devsecops-pipeline', url: 'https://github.com/Manya1810/devboard', project: 'DevSecOps Pipeline', pipeline: '11 Checks Passing' }
-    ];
-  });
+  const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  const { data: projData } = useProjects();
+  const projects = projData?.projects || [];
+  const deleteProjectMutation = useDeleteProject();
   const queryClient = useQueryClient();
   const nav = useNavigate();
 
-  useEffect(() => {
-    localStorage.setItem('devboard.connected_repos', JSON.stringify(repos));
-  }, [repos]);
+  // Derive live connected repositories from PostgreSQL projects
+  const repos = useMemo(() => {
+    return projects.map((p) => {
+      const match = p.description?.match(/https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/);
+      const url = match
+        ? `https://github.com/${match[1]}/${match[2].replace(/\.git$/, '')}`
+        : (p.id === 1 ? 'https://github.com/Manya1810/devboard' : '');
+      const fullSlug = match ? `${match[1]}/${match[2].replace(/\.git$/, '')}` : p.name;
+      return {
+        id: p.id,
+        project: p.name,
+        fullSlug,
+        url,
+        pipeline: p.id === 1 ? '11/11 Checks' : '11-Stage Auto CI/CD',
+      };
+    });
+  }, [projects]);
 
   useEffect(() => {
     if (!open) return;
@@ -40,50 +52,89 @@ export function SettingsModal({ open, onClose }) {
 
   if (!open) return null;
 
-  const handleAddRepo = async () => {
-    if (!newRepoUrl.trim()) return;
-    const url = newRepoUrl.trim();
+  const normalizeGithubUrl = (input) => {
+    const trimmed = input.trim().replace(/\/+$/, '');
+    const fullMatch = trimmed.match(/https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i);
+    if (fullMatch) {
+      return {
+        owner: fullMatch[1],
+        repo: fullMatch[2].replace(/\.git$/i, ''),
+        url: `https://github.com/${fullMatch[1]}/${fullMatch[2].replace(/\.git$/i, '')}`,
+      };
+    }
+    // Support owner/repo shorthand
+    const shortMatch = trimmed.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+    if (shortMatch) {
+      return {
+        owner: shortMatch[1],
+        repo: shortMatch[2].replace(/\.git$/i, ''),
+        url: `https://github.com/${shortMatch[1]}/${shortMatch[2].replace(/\.git$/i, '')}`,
+      };
+    }
+    return null;
+  };
 
-    // Extract repo name from URL (e.g., https://github.com/user/repo-name -> repo-name)
-    const parts = url.replace(/\/+$/, '').split('/');
-    const rawName = parts[parts.length - 1] || 'New Microservice';
+  const handleAddRepo = async () => {
+    setErrorMsg('');
+    const parsed = normalizeGithubUrl(newRepoUrl);
+    if (!parsed) {
+      setErrorMsg('Please enter a valid GitHub URL (e.g., https://github.com/owner/repo or owner/repo)');
+      return;
+    }
+
+    // Prevent duplicate repository URLs
+    const alreadyExists = repos.find(
+      (r) => r.url.toLowerCase() === parsed.url.toLowerCase(),
+    );
+    if (alreadyExists) {
+      setErrorMsg(`Repository ${parsed.owner}/${parsed.repo} is already connected as "${alreadyExists.project}".`);
+      return;
+    }
+
+    const rawName = parsed.repo;
     const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1).replace(/[-_]/g, ' ');
 
     try {
       setLoading(true);
-      // Create project in database cleanly without auto-generated dummy tasks
+      // Create project in PostgreSQL cleanly without dummy tasks
       const newProj = await api.post('/api/projects', {
         name: formattedName,
-        description: `Connected to ${url} with automated DevSecOps CI/CD`,
+        description: `Connected to ${parsed.url} with automated 11-stage DevSecOps CI/CD`,
         auto_detect: false,
       });
 
-      const newEntry = {
-        id: Date.now(),
-        name: rawName,
-        url,
-        project: formattedName,
-        projectId: newProj?.id,
-        pipeline: 'Auto-Attached CI/CD',
-      };
+      if (newProj?.id) {
+        // Trigger immediate 11-stage CI/CD pipeline & real test execution
+        try {
+          await api.post(`/api/projects/${newProj.id}/pipeline/run`, {});
+        } catch {
+          // createProject already queued it server-side
+        }
+      }
 
-      setRepos((prev) => [...prev, newEntry]);
       setNewRepoUrl('');
-      await queryClient.invalidateQueries(['projects']);
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
 
       if (newProj?.id) {
         onClose();
         nav(`/projects/${newProj.id}`);
       }
     } catch (err) {
-      console.error('Failed to connect repo:', err);
+      setErrorMsg(err?.message || 'Failed to connect repository.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRemoveRepo = (id) => {
-    setRepos((prev) => prev.filter((r) => r.id !== id));
+  const handleRemoveRepo = async (projectId, projectName) => {
+    if (projectId === 1) return;
+    if (!window.confirm(`Remove "${projectName}" and delete its tasks & pipeline history?`)) return;
+    try {
+      await deleteProjectMutation.mutateAsync(projectId);
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to delete project.');
+    }
   };
 
   const handleSave = () => {
@@ -91,7 +142,7 @@ export function SettingsModal({ open, onClose }) {
     setTimeout(() => {
       setSaved(false);
       onClose();
-    }, 800);
+    }, 600);
   };
 
   return (
@@ -108,7 +159,7 @@ export function SettingsModal({ open, onClose }) {
             <IconSettings size={18} className="text-teal-500" />
             <div>
               <h2 className="text-[17px] font-bold text-ink-950 dark:text-white leading-tight">Workspace & Repository Settings</h2>
-              <span className="text-[11px] text-ink-400">Manage multiple GitHub repos, CI/CD pipelines & telemetry</span>
+              <span className="text-[11px] text-ink-400">Add any public GitHub repo to run all 11 CI/CD checks & real tests</span>
             </div>
           </div>
           <button
@@ -138,12 +189,12 @@ export function SettingsModal({ open, onClose }) {
                 <IconBrandGithub size={15} /> Connected GitHub Repositories ({repos.length})
               </label>
               <span className="text-[11px] font-mono text-emerald-500 flex items-center gap-1">
-                <IconShieldCheck size={13} /> DevSecOps CI/CD Auto-Attached
+                <IconShieldCheck size={13} /> Any GitHub ID Supported
               </span>
             </div>
 
             {/* List of existing connected repos */}
-            <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
               {repos.map((r) => (
                 <div
                   key={r.id}
@@ -157,22 +208,25 @@ export function SettingsModal({ open, onClose }) {
                       </span>
                     </div>
                     <div className="text-[11px] font-mono text-ink-400 truncate mt-0.5">
-                      {r.url}
+                      {r.url || 'Local project'}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <a
-                      href={r.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded hover:bg-ink-100 dark:hover:bg-white/10 text-ink-400 hover:text-ink-700 dark:hover:text-white"
-                    >
-                      <IconExternalLink size={13} />
-                    </a>
-                    {repos.length > 1 && (
+                    {r.url && (
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1.5 rounded hover:bg-ink-100 dark:hover:bg-white/10 text-ink-400 hover:text-ink-700 dark:hover:text-white"
+                      >
+                        <IconExternalLink size={13} />
+                      </a>
+                    )}
+                    {r.id !== 1 && (
                       <button
                         type="button"
-                        onClick={() => handleRemoveRepo(r.id)}
+                        onClick={() => handleRemoveRepo(r.id, r.project)}
+                        title="Delete project"
                         className="p-1.5 rounded hover:bg-rose-500/10 text-ink-400 hover:text-rose-500 transition"
                       >
                         <IconTrash size={13} />
@@ -183,15 +237,31 @@ export function SettingsModal({ open, onClose }) {
               ))}
             </div>
 
+            {errorMsg && (
+              <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-400 text-[11px] flex items-center gap-2">
+                <IconAlertCircle size={14} className="shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             {/* Add new repo input */}
             <div className="pt-1 flex items-center gap-2">
               <div className="flex-1 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-ink-200 dark:border-white/10 bg-ink-50 dark:bg-white/5">
                 <IconBrandGithub size={15} className="text-ink-400 shrink-0" />
                 <input
                   type="text"
-                  placeholder="https://github.com/Manya1810/repo-name"
+                  placeholder="https://github.com/any-owner/any-repo"
                   value={newRepoUrl}
-                  onChange={(e) => setNewRepoUrl(e.target.value)}
+                  onChange={(e) => {
+                    setNewRepoUrl(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddRepo();
+                    }
+                  }}
                   className="w-full bg-transparent text-ink-900 dark:text-white outline-none font-mono text-[12px]"
                 />
               </div>
@@ -203,11 +273,11 @@ export function SettingsModal({ open, onClose }) {
                 className="text-[12px] bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 py-1.5"
               >
                 <IconPlus size={13} />
-                {loading ? 'Detecting...' : 'Add & Detect'}
+                {loading ? 'Provisioning...' : 'Add & Run CI/CD'}
               </Button>
             </div>
             <p className="text-[11px] text-ink-500 dark:text-ink-400">
-              💡 <em>URL dalte hi naya project ban jayega aur code se Done, In Progress, Blocked aur To-Do tasks auto-detect ho jayenge!</em>
+              <em>Kisi bhi public GitHub repository ka URL dalte hi project add ho jayega aur 11 real DevSecOps CI/CD checks + unit tests automatically run honge!</em>
             </p>
           </div>
 

@@ -39,12 +39,12 @@ export function ProjectPage() {
     localStorage.setItem(VIEW_KEY, view);
   }, [view]);
 
-  // Determine repository URL and GitHub Actions link
+  // Determine repository URL and GitHub Actions link cleanly for any GitHub owner/repo
   const repoName = currentProject?.name ? currentProject.name.toLowerCase().replace(/\s+/g, '-') : 'devboard';
-  const repoUrl = currentProject?.description?.includes('http')
-    ? (currentProject.description.match(/https:\/\/github\.com\/[^\s]+/)?.[0] || 'https://github.com/Manya1810/devboard')
-    : (projectId === 1 ? 'https://github.com/Manya1810/devboard' : `https://github.com/Manya1810/${repoName}`);
-  const actionsUrl = `${repoUrl}/actions`;
+  const ghMatch = currentProject?.description?.match(/https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/);
+  const repoUrl = ghMatch
+    ? `https://github.com/${ghMatch[1]}/${ghMatch[2].replace(/\.git$/, '')}`
+    : (projectId === 1 ? 'https://github.com/Manya1810/devboard' : '');
 
   const handleAutoDetect = async () => {
     try {
@@ -125,8 +125,8 @@ export function ProjectPage() {
               project · #{projectId}
             </span>
             {source && <SourceBadge source={source} />}
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-semibold">
-              <IconCircleCheck size={12} /> CI/CD: 11/11 Green
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 font-semibold">
+              <IconShieldCheck size={12} /> DevSecOps 11-Stage Pipeline
             </span>
           </div>
           <h1 className="text-[26px] font-semibold leading-none tracking-[-0.5px]">
@@ -156,6 +156,7 @@ export function ProjectPage() {
 
       {/* DevSecOps CI/CD Pipeline & Automated Testing Card */}
       <PipelineStatusCard
+        projectId={projectId}
         repoUrl={repoUrl}
         projectName={currentProject?.name || `Project #${projectId}`}
         isPrimary={projectId === 1}
