@@ -16,7 +16,7 @@ export function DashboardPage() {
 
   const { data: taskData } = useTasks(selectedFilter === 'all' ? undefined : selectedFilter);
   const tasks = taskData?.tasks || [];
-  const { data: aiSummary } = useAIBoardSummary(projects[0]?.id || 1);
+  const { data: aiSummary } = useAIBoardSummary(selectedFilter);
 
   // Overall workspace stats across all projects
   const totalTasks = projects.reduce((sum, p) => sum + (p.total_tasks || 0), 0);

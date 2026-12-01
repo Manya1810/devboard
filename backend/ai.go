@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -301,6 +302,96 @@ r.Use(func(c *gin.Context) {
 		}
 	}
 
+	// Pattern 8: Python SyntaxError / compileall / pytest / unittest failure
+	if strings.Contains(lower, "syntaxerror") || strings.Contains(lower, "py_compile") ||
+		strings.Contains(lower, "compileall") || strings.Contains(lower, "pytest") ||
+		strings.Contains(lower, "indentationerror") || strings.Contains(lower, "python tests failed") {
+		compName := "Python Service / CI Quality Gate"
+		if service != "" && service != "auto-detect" {
+			compName = service + " (Python CI/CD)"
+		}
+		return LogAnalysisResponse{
+			RootCause:         "Python static compilation or automated test suite failed. Either a syntax/indentation typo (e.g., missing parenthesis or colon) broke bytecode compilation (`python -m compileall`), or a `pytest`/`unittest` assertion failed.",
+			Severity:          "CRITICAL",
+			Category:          "CI/CD Code Quality & Python Tests",
+			AffectedComponent: compName,
+			SuggestedFix:      "1. Run `python -m compileall -q .` locally to pinpoint the exact file and line number\n2. Fix missing closing parentheses `)` / colons `:` or failing assertions\n3. Re-run `pytest -q` and commit the fix so `docker-push` and `deploy` gates unblock.",
+			RemediationCommand: "python -m compileall -q .\nflake8 . --select=E9,F63,F7,F82 --show-source\npython -m pytest -q",
+			CodePatch: `# Fix Python syntax/test error before pushing to branch:
+- def broken_ci_test(:
++ def broken_ci_test():
+-     print("Testing pipeline error blocking"
++     print("Testing pipeline error blocking")`,
+			SuggestedTask: TaskHint{
+				Title:       "Fix Python Syntax / Unit Test Failure in " + compName,
+				Description: "Resolve compileall SyntaxError or failing pytest assertions blocking CI/CD pipeline.",
+				Priority:    "high",
+				Status:      "todo",
+			},
+			Timestamp:   now,
+			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Python CI/CD Analyzer)",
+		}
+	}
+
+	// Pattern 9: Go vet / go test / build failure or Vitest JS failure
+	if strings.Contains(lower, "--- fail:") || strings.Contains(lower, "go test") ||
+		strings.Contains(lower, "go vet") || strings.Contains(lower, "vitest") ||
+		strings.Contains(lower, "npm test failed") {
+		compName := "Go / React Test Suite"
+		if service != "" && service != "auto-detect" {
+			compName = service + " (Automated Tests)"
+		}
+		return LogAnalysisResponse{
+			RootCause:         "Automated unit or integration tests failed in the CI/CD pipeline (`go test` / `vitest` / `npm test`), blocking container build and deployment stages.",
+			Severity:          "HIGH",
+			Category:          "Automated Testing & QA Gate",
+			AffectedComponent: compName,
+			SuggestedFix:      "1. Run `go test -v ./...` or `npx vitest run` locally to inspect the failing assertion\n2. Check mocked hooks/props or broken API contracts introduced in the latest commit\n3. Re-push after achieving 100% pass rate.",
+			RemediationCommand: "go test -v ./...\nnpx vitest run",
+			CodePatch: `# Ensure failing assertion or missing mock is fixed:
+- expect(actual).toBe(wrongValue)
++ expect(actual).toBe(expectedValue)`,
+			SuggestedTask: TaskHint{
+				Title:       "Fix Failing CI Unit Tests in " + compName,
+				Description: "Diagnose and repair failing automated test assertions blocking release pipeline.",
+				Priority:    "high",
+				Status:      "todo",
+			},
+			Timestamp:   now,
+			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Test Failure Triage)",
+		}
+	}
+
+	// Pattern 10: Dockerfile non-root / CORS / Security Warning
+	if strings.Contains(lower, "runs as root") || strings.Contains(lower, "no user directive") ||
+		strings.Contains(lower, "wildcard cors") || strings.Contains(lower, "security hotspot") ||
+		strings.Contains(lower, "unpinned :latest") {
+		compName := "Container Security & Code Hygiene"
+		if service != "" && service != "auto-detect" {
+			compName = service + " (DevSecOps Audit)"
+		}
+		return LogAnalysisResponse{
+			RootCause:         "DevSecOps security audit flagged container or code hygiene risks: running containers as root (missing `USER` directive), unpinned `:latest` tags, wildcard CORS `*`, or unsafe calls like `eval()`.",
+			Severity:          "HIGH",
+			Category:          "DevSecOps Hardening & Compliance",
+			AffectedComponent: compName,
+			SuggestedFix:      "1. Add a dedicated non-root `USER` inside Dockerfile\n2. Pin base image versions explicitly instead of `:latest`\n3. Replace wildcard CORS `*` and unsafe `eval()` / `dangerouslySetInnerHTML` patterns.",
+			RemediationCommand: "hadolint Dockerfile\ntrivy fs --scanners misconfig,vuln .",
+			CodePatch: `# Dockerfile Security Hardening
+  FROM node:20-alpine
++ RUN addgroup -S app && adduser -S app -G app
++ USER app`,
+			SuggestedTask: TaskHint{
+				Title:       "Harden Dockerfile & Security Config for " + compName,
+				Description: "Add non-root USER directive and resolve SAST/CORS warnings detected by pipeline.",
+				Priority:    "medium",
+				Status:      "todo",
+			},
+			Timestamp:   now,
+			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Container Hardening)",
+		}
+	}
+
 	// Generic / Fallback analysis
 	return LogAnalysisResponse{
 		RootCause:         fmt.Sprintf("DevOps Diagnostic Engine detected an active error trace in service '%s'. The execution terminated prematurely or received an abnormal status code.", service),
@@ -482,12 +573,27 @@ spec:
 
 // handleAIBoardSummary calculates project velocity, identifies bottlenecks, and gives risk recommendations.
 func handleAIBoardSummary(c *gin.Context) {
-	projectID, err := strconv.Atoi(c.DefaultQuery("project_id", "1"))
-	if err != nil {
-		projectID = 1
-	}
+	pidParam := strings.TrimSpace(c.DefaultQuery("project_id", "1"))
+	isAll := pidParam == "" || pidParam == "all" || pidParam == "0"
 
-	rows, err := db.Query(taskSelect+` WHERE project_id = $1 ORDER BY id`, projectID)
+	var projectID int
+	projectName := "All Workspace Projects"
+	var rows *sql.Rows
+	var err error
+
+	if isAll {
+		rows, err = db.Query(taskSelect + ` ORDER BY id`)
+	} else {
+		projectID, err = strconv.Atoi(pidParam)
+		if err != nil || projectID <= 0 {
+			projectID = 1
+		}
+		_ = db.QueryRow(`SELECT name FROM projects WHERE id = $1`, projectID).Scan(&projectName)
+		if projectName == "" {
+			projectName = fmt.Sprintf("Project #%d", projectID)
+		}
+		rows, err = db.Query(taskSelect+` WHERE project_id = $1 ORDER BY id`, projectID)
+	}
 	if err != nil {
 		fail(c, err)
 		return
@@ -543,19 +649,43 @@ func handleAIBoardSummary(c *gin.Context) {
 	if inProgress >= 3 {
 		bottlenecks = append(bottlenecks, "High Work-in-Progress (WIP) concurrency: Team context switching may delay sprint completion.")
 	}
-	if len(bottlenecks) == 0 {
-		bottlenecks = append(bottlenecks, "No critical blockers currently detected. Microservices are running optimally.")
+
+	// Factor in live 11-stage CI/CD pipeline status if auditing a specific project
+	if !isAll {
+		var pStatus string
+		var pFailed, pWarn int
+		if errP := db.QueryRow(`SELECT status, failed_count, warning_count FROM pipeline_runs WHERE project_id = $1`, projectID).Scan(&pStatus, &pFailed, &pWarn); errP == nil {
+			if pFailed > 0 || pStatus == "failed" {
+				health = "CRITICAL"
+				if riskScore < 80 {
+					riskScore = 80
+				}
+				bottlenecks = append(bottlenecks, fmt.Sprintf("CI/CD Pipeline Failure: %d of 11 DevSecOps check(s) failed for %s.", pFailed, projectName))
+			} else if pWarn > 0 || pStatus == "partial" {
+				if health == "EXCELLENT" {
+					health = "STABLE"
+					riskScore = 30
+				}
+				bottlenecks = append(bottlenecks, fmt.Sprintf("CI/CD Security/Test Warnings: %d warning(s) flagged in %s pipeline run.", pWarn, projectName))
+			}
+		}
+	}
+
+	if total == 0 && len(bottlenecks) == 0 {
+		bottlenecks = append(bottlenecks, fmt.Sprintf("No manual tasks created in %s yet. Use '+ New task' or Log RCA to track remediation items.", projectName))
+	} else if len(bottlenecks) == 0 {
+		bottlenecks = append(bottlenecks, fmt.Sprintf("No critical blockers currently detected in %s. Pipeline & services are running optimally.", projectName))
 	}
 
 	recommendations := []string{
-		"Prioritize resolving blocked tasks before triggering production CD rollout.",
-		"Automate OWASP ZAP baseline scan on every Pull Request to catch security headers regressions.",
-		"Add Kubernetes HorizontalPodAutoscaler (HPA) to auto-scale Go backend based on CPU utilization.",
+		fmt.Sprintf("Keep %s DevSecOps 11-stage pipeline green before merging releases.", projectName),
+		"Prioritize resolving blocked tasks and security warnings before triggering production rollout.",
+		"Maintain automated unit tests (pytest / go test / Vitest) so CI gates catch regressions early.",
 	}
 
 	summary := fmt.Sprintf(
-		"DevBoard sprint progress is at %d%% completion (%d of %d tasks). System health is %s with %d blocked item(s). Recommended focus is to resolve infrastructure dependencies and maintain high test coverage.",
-		velocity, done, total, health, blocked,
+		"%s sprint progress is at %d%% completion (%d of %d tasks). System health is %s with %d blocked item(s). Recommended focus is resolving pipeline warnings/blockers and maintaining test coverage.",
+		projectName, velocity, done, total, health, blocked,
 	)
 
 	c.JSON(http.StatusOK, BoardSummaryResponse{

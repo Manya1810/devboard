@@ -18,10 +18,12 @@ export function useAIAnalyzeLog() {
 export function useAIGenerateTask(projectId = 1) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body) => api.post('/api/ai/generate-task', { ...body, project_id: projectId }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tasks', projectId] });
-      qc.invalidateQueries({ queryKey: ['ai-board-summary', projectId] });
+    mutationFn: (body) => api.post('/api/ai/generate-task', { project_id: projectId, ...body }),
+    onSuccess: (_data, variables) => {
+      const targetId = variables?.project_id || projectId;
+      qc.invalidateQueries({ queryKey: ['tasks', targetId] });
+      qc.invalidateQueries({ queryKey: ['projects'] });
+      qc.invalidateQueries({ queryKey: ['ai-board-summary', targetId] });
     },
   });
 }

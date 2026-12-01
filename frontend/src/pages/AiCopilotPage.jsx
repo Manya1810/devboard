@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   IconSparkles, IconTerminal2, IconBug, IconCpu, IconAlertTriangle,
-  IconCheck, IconCopy, IconSend, IconPlus, IconArrowRight, IconShieldCheck,
-  IconRefresh, IconActivity, IconCircleCheck, IconFlame,
+  IconCheck, IconCopy, IconSend, IconPlus, IconShieldCheck,
+  IconRefresh, IconActivity, IconCircleCheck, IconFlame, IconFolder,
 } from '@tabler/icons-react';
 import { useAIAnalyzeLog, useAIGenerateTask, useAIBoardSummary, useAIChat } from '../hooks/useAi';
+import { useProjects } from '../hooks/useTasks';
+import { api } from '../api/client';
 import { Button } from '../components/ui/Button';
 
 const SAMPLE_LOGS = [
@@ -14,6 +17,17 @@ const SAMPLE_LOGS = [
     log: `2026-09-30T17:15:02.129Z [k8s-kubelet] Error: Container devboard-backend failed with exit code 137 (OOMKilled)
 2026-09-30T17:15:04.450Z [k8s-kubelet] Warning: Back-off restarting failed container devboard-backend in pod devboard-backend-78b4f69f9-x5t2l
 2026-09-30T17:15:05.102Z [k8s-kubelet] Reason: CrashLoopBackOff: memory limit 128Mi exceeded (cgroup out of memory)`,
+  },
+  {
+    title: 'Python CI Syntax / Pytest Failure',
+    icon: '🐍',
+    log: `Run python -m compileall -q .
+*** Error compiling './broken_test.py'...
+  File "./broken_test.py", line 1
+    def broken_ci_test(:
+                       ^
+SyntaxError: invalid syntax
+Error: Process completed with exit code 1.`,
   },
   {
     title: 'SonarQube SAST Gate Failure',
@@ -85,9 +99,23 @@ const PRESET_PROMPTS = [
 
 export function AiCopilotPage() {
   const [activeTab, setActiveTab] = useState('rca'); // 'rca' | 'generator' | 'audit' | 'chat'
+  const { data: projData } = useProjects();
+  const projects = projData?.projects || [];
+  const [selectedProjectId, setSelectedProjectId] = useState(1);
+
+  useEffect(() => {
+    if (projects.length && !projects.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0].id);
+    }
+  }, [projects, selectedProjectId]);
+
+  const selectedProject = projects.find((p) => p.id === selectedProjectId) || {
+    id: 1,
+    name: 'DevBoard',
+  };
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-7">
+    <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
       {/* Header */}
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -100,11 +128,11 @@ export function AiCopilotPage() {
           <h1 className="text-[32px] font-bold tracking-tight text-ink-900 dark:text-white flex items-center gap-3">
             AI DevOps Copilot
             <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-600 dark:text-violet-400 font-medium">
-              v2.4 Neural SRE
+              v2.4 Multi-Project SRE
             </span>
           </h1>
           <p className="text-[14px] text-ink-600 dark:text-ink-400 mt-1">
-            Automated Log Diagnosis, Incident Root Cause Analysis (RCA), IaC Generator & DevOps Chat.
+            Automated Log Diagnosis, Root Cause Analysis (RCA), IaC Generator & Sprint Health Audit across ALL connected projects.
           </p>
         </div>
 
@@ -137,11 +165,37 @@ export function AiCopilotPage() {
         </div>
       </header>
 
+      {/* Global Project Target Selector */}
+      <div className="rounded-xl border border-violet-500/20 bg-violet-500/5 dark:bg-violet-950/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-[13px]">
+          <IconFolder size={16} className="text-violet-500 shrink-0" />
+          <span className="font-medium text-ink-800 dark:text-ink-200">Active Target Project:</span>
+          <div className="flex flex-wrap gap-1.5">
+            {projects.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setSelectedProjectId(p.id)}
+                className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition ${
+                  selectedProject.id === p.id
+                    ? 'bg-violet-600 text-white shadow-sm'
+                    : 'bg-white/80 dark:bg-white/10 text-ink-700 dark:text-ink-300 hover:bg-violet-500/15'
+                }`}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <span className="text-[11px] font-mono text-ink-500 dark:text-ink-400">
+          RCA tasks & health audit target: <strong className="text-violet-600 dark:text-violet-300">{selectedProject.name}</strong>
+        </span>
+      </div>
+
       {/* Main Tab Content */}
       <main>
-        {activeTab === 'rca' && <RcaSection />}
-        {activeTab === 'generator' && <GeneratorSection />}
-        {activeTab === 'audit' && <BoardAuditSection />}
+        {activeTab === 'rca' && <RcaSection selectedProject={selectedProject} />}
+        {activeTab === 'generator' && <GeneratorSection selectedProject={selectedProject} />}
+        {activeTab === 'audit' && <BoardAuditSection selectedProject={selectedProject} />}
         {activeTab === 'chat' && <ChatSection />}
       </main>
     </div>
@@ -167,16 +221,47 @@ function TabButton({ active, onClick, icon: Icon, label }) {
 // -------------------------------------------------------------
 // TAB 1: LOG RCA & INCIDENT REMEDIATION
 // -------------------------------------------------------------
-function RcaSection() {
+function RcaSection({ selectedProject }) {
   const [logText, setLogText] = useState(SAMPLE_LOGS[0].log);
   const [copied, setCopied] = useState(false);
   const [taskCreated, setTaskCreated] = useState(false);
   const analyzeMutation = useAIAnalyzeLog();
-  const generateTaskMutation = useAIGenerateTask(1);
+  const generateTaskMutation = useAIGenerateTask(selectedProject.id);
+
+  // Fetch real live 11-stage pipeline output for selected project
+  const { data: pipeline } = useQuery({
+    queryKey: ['pipeline', selectedProject.id],
+    queryFn: () => api.get(`/api/projects/${selectedProject.id}/pipeline`),
+    enabled: !!selectedProject?.id,
+  });
+
+  useEffect(() => {
+    setTaskCreated(false);
+  }, [selectedProject.id]);
+
+  const loadProjectPipelineLogs = () => {
+    if (!pipeline) return;
+    const issues = (pipeline.jobs || []).filter((j) => j.status === 'failed' || j.status === 'warning');
+    const lines = [
+      `[${selectedProject.name}] Repo: ${pipeline.repo_url || 'Local Workspace'}`,
+      `[pipeline] Stack: ${pipeline.detected_stack || 'Unknown'} | Status: ${pipeline.status?.toUpperCase()} (${pipeline.passed_count}/${pipeline.total_jobs} passed, ${pipeline.failed_count} failed, ${pipeline.warning_count} warnings)`,
+    ];
+    if (issues.length > 0) {
+      issues.forEach((j) => {
+        lines.push(`[${j.status.toUpperCase()}] Job "${j.name}" (${j.tool}): ${j.tests}`);
+      });
+    } else {
+      lines.push(`[INFO] All 11 DevSecOps checks passed cleanly (0 failures, ${pipeline.tests_passed}/${pipeline.tests_total} tests passed).`);
+    }
+    const builtLog = lines.join('\n');
+    setLogText(builtLog);
+    setTaskCreated(false);
+    analyzeMutation.mutate({ log: builtLog, service: selectedProject.name });
+  };
 
   const handleAnalyze = () => {
     setTaskCreated(false);
-    analyzeMutation.mutate({ log: logText, service: 'auto-detect' });
+    analyzeMutation.mutate({ log: logText, service: selectedProject.name || 'auto-detect' });
   };
 
   const handleCopy = (text) => {
@@ -190,7 +275,7 @@ function RcaSection() {
     generateTaskMutation.mutate(
       {
         prompt: taskHint.title,
-        project_id: 1,
+        project_id: selectedProject.id,
         auto_create: true,
       },
       {
@@ -200,6 +285,7 @@ function RcaSection() {
   };
 
   const report = analyzeMutation.data;
+  const issueCount = (pipeline?.failed_count ?? 0) + (pipeline?.warning_count ?? 0);
 
   return (
     <div className="space-y-6">
@@ -212,30 +298,43 @@ function RcaSection() {
             </span>
             <div>
               <h2 className="text-[16px] font-semibold text-ink-900 dark:text-white">
-                Log Root Cause Analysis (RCA) Engine
+                Log Root Cause Analysis (RCA) Engine — <span className="text-violet-500">{selectedProject.name}</span>
               </h2>
               <p className="text-[12px] text-ink-500 dark:text-ink-400">
-                Paste CI/CD, Docker, Kubernetes or Application failure logs to identify root cause & auto-generate remediation.
+                Load real CI/CD pipeline logs for {selectedProject.name} or paste any failure trace to diagnose & create tasks.
               </p>
             </div>
           </div>
 
-          <Button
-            variant="primary"
-            onClick={handleAnalyze}
-            disabled={analyzeMutation.isPending || !logText.trim()}
-            className="bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-md shadow-violet-500/20"
-          >
-            {analyzeMutation.isPending ? (
-              <span className="flex items-center gap-2">
-                <IconRefresh className="animate-spin" size={16} /> Analyzing Incident...
-              </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <IconSparkles size={16} /> Diagnose Incident
-              </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {pipeline && (
+              <Button
+                variant="secondary"
+                onClick={loadProjectPipelineLogs}
+                className="text-[12px] border-violet-500/30 text-violet-600 dark:text-violet-300"
+              >
+                <IconSparkles size={15} />
+                Diagnose {selectedProject.name} Pipeline ({issueCount > 0 ? `${issueCount} issues` : '11/11'})
+              </Button>
             )}
-          </Button>
+
+            <Button
+              variant="primary"
+              onClick={handleAnalyze}
+              disabled={analyzeMutation.isPending || !logText.trim()}
+              className="bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-md shadow-violet-500/20"
+            >
+              {analyzeMutation.isPending ? (
+                <span className="flex items-center gap-2">
+                  <IconRefresh className="animate-spin" size={16} /> Analyzing Incident...
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <IconSparkles size={16} /> Diagnose Incident
+                </span>
+              )}
+            </Button>
+          </div>
         </div>
 
         {/* Quick Sample Presets */}
@@ -275,9 +374,8 @@ function RcaSection() {
       {/* Analysis Output Result */}
       {report && (
         <div className="rounded-xl border border-violet-500/30 bg-gradient-to-b from-violet-50/50 to-white dark:from-violet-950/20 dark:to-[#1c1c1f] p-6 shadow-sm space-y-5 animate-in fade-in">
-          {/* Top metadata badge strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 dark:border-white/10 pb-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span
                 className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider ${
                   report.severity === 'CRITICAL'
@@ -302,7 +400,6 @@ function RcaSection() {
             </span>
           </div>
 
-          {/* Root cause */}
           <div>
             <h3 className="text-[14px] uppercase tracking-wider font-semibold text-ink-500 dark:text-ink-400 mb-1 flex items-center gap-1.5">
               <IconFlame size={15} className="text-rose-500" /> Root Cause Diagnosis
@@ -312,7 +409,6 @@ function RcaSection() {
             </p>
           </div>
 
-          {/* Step-by-step fix */}
           <div>
             <h3 className="text-[14px] uppercase tracking-wider font-semibold text-ink-500 dark:text-ink-400 mb-1.5 flex items-center gap-1.5">
               <IconCheck size={15} className="text-emerald-500" /> Remediation Plan
@@ -322,7 +418,6 @@ function RcaSection() {
             </div>
           </div>
 
-          {/* Remediation Command */}
           {report.remediation_command && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -342,7 +437,6 @@ function RcaSection() {
             </div>
           )}
 
-          {/* Code Patch */}
           {report.code_patch && (
             <div>
               <span className="text-[12px] font-mono uppercase tracking-wider text-ink-400 flex items-center gap-1.5 mb-1.5">
@@ -354,11 +448,11 @@ function RcaSection() {
             </div>
           )}
 
-          {/* Action button: add to DevBoard */}
           {report.suggested_task && (
-            <div className="pt-2 flex items-center justify-between border-t border-ink-100 dark:border-white/10">
+            <div className="pt-2 flex items-center justify-between gap-3 flex-wrap border-t border-ink-100 dark:border-white/10">
               <div className="text-[13px] text-ink-600 dark:text-ink-400">
-                Suggested Kanban Task: <strong className="text-ink-900 dark:text-white font-medium">{report.suggested_task.title}</strong>
+                Suggested Kanban Task ({selectedProject.name}):{' '}
+                <strong className="text-ink-900 dark:text-white font-medium">{report.suggested_task.title}</strong>
               </div>
               <Button
                 variant="secondary"
@@ -368,11 +462,11 @@ function RcaSection() {
               >
                 {taskCreated ? (
                   <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                    <IconCircleCheck size={16} /> Added to DevBoard!
+                    <IconCircleCheck size={16} /> Added to {selectedProject.name}!
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5">
-                    <IconPlus size={16} /> Add Task to DevBoard
+                    <IconPlus size={16} /> Add Task to {selectedProject.name}
                   </span>
                 )}
               </Button>
@@ -387,16 +481,16 @@ function RcaSection() {
 // -------------------------------------------------------------
 // TAB 2: DEVOPS TASK & IAC GENERATOR
 // -------------------------------------------------------------
-function GeneratorSection() {
+function GeneratorSection({ selectedProject }) {
   const [prompt, setPrompt] = useState(PRESET_PROMPTS[0]);
   const [autoCreate, setAutoCreate] = useState(true);
   const [copied, setCopied] = useState(false);
-  const generateMutation = useAIGenerateTask(1);
+  const generateMutation = useAIGenerateTask(selectedProject.id);
 
   const handleGenerate = () => {
     generateMutation.mutate({
       prompt,
-      project_id: 1,
+      project_id: selectedProject.id,
       auto_create: autoCreate,
     });
   };
@@ -418,15 +512,14 @@ function GeneratorSection() {
           </span>
           <div>
             <h2 className="text-[16px] font-semibold text-ink-900 dark:text-white">
-              AI DevOps Workflow & Manifest Generator
+              AI DevOps Workflow & Manifest Generator — <span className="text-violet-500">{selectedProject.name}</span>
             </h2>
             <p className="text-[12px] text-ink-500 dark:text-ink-400">
-              Describe what pipeline or infrastructure you need, and AI will generate production-ready YAML and link it to DevBoard.
+              Describe what pipeline or infrastructure {selectedProject.name} needs, and AI generates production-ready YAML/Bash and saves it.
             </p>
           </div>
         </div>
 
-        {/* Suggestion Chips */}
         <div className="space-y-2">
           <span className="text-[11px] font-mono uppercase tracking-wider text-ink-400 font-medium">
             Try popular DevOps workflows:
@@ -445,7 +538,6 @@ function GeneratorSection() {
           </div>
         </div>
 
-        {/* Prompt Input */}
         <div className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
@@ -475,12 +567,11 @@ function GeneratorSection() {
             className="rounded border-ink-300 text-violet-600 focus:ring-violet-500"
           />
           <label htmlFor="autoCreate" className="cursor-pointer">
-            Automatically create task in DevBoard MVP project database
+            Automatically create task in <strong>{selectedProject.name}</strong> project database
           </label>
         </div>
       </div>
 
-      {/* Generated Result */}
       {result && (
         <div className="rounded-xl border border-ink-200/80 dark:border-white/10 bg-white dark:bg-[#1c1c1f] p-6 shadow-sm space-y-4 animate-in fade-in">
           <div className="flex items-center justify-between border-b border-ink-100 dark:border-white/10 pb-3">
@@ -494,7 +585,7 @@ function GeneratorSection() {
             </div>
             {result.auto_saved && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                <IconCircleCheck size={14} /> Saved to Database
+                <IconCircleCheck size={14} /> Saved to {selectedProject.name}
               </span>
             )}
           </div>
@@ -524,41 +615,56 @@ function GeneratorSection() {
 // -------------------------------------------------------------
 // TAB 3: BOARD HEALTH & RISK AUDIT
 // -------------------------------------------------------------
-function BoardAuditSection() {
-  const { data: audit, refetch, isFetching } = useAIBoardSummary(1);
+function BoardAuditSection({ selectedProject }) {
+  const [scopeAll, setScopeAll] = useState(false);
+  const targetId = scopeAll ? 'all' : selectedProject.id;
+  const { data: audit, refetch, isFetching } = useAIBoardSummary(targetId);
 
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-ink-200/80 dark:border-white/10 bg-white dark:bg-[#1c1c1f] p-6 shadow-sm space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               <IconShieldCheck size={18} stroke={2} />
             </span>
             <div>
               <h2 className="text-[16px] font-semibold text-ink-900 dark:text-white">
-                Automated Sprint & Infrastructure Health Audit
+                Automated Sprint & CI/CD Health Audit —{' '}
+                <span className="text-violet-500">{scopeAll ? 'All Projects Workspace' : selectedProject.name}</span>
               </h2>
               <p className="text-[12px] text-ink-500 dark:text-ink-400">
-                Real-time assessment of sprint velocity, blocked infrastructure tasks, and deployment readiness.
+                Real-time assessment of sprint velocity, blocked tasks, and 11-stage CI/CD pipeline failures/warnings.
               </p>
             </div>
           </div>
 
-          <Button
-            variant="secondary"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="flex items-center gap-2"
-          >
-            <IconRefresh size={15} className={isFetching ? 'animate-spin' : ''} />
-            Run Audit
-          </Button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setScopeAll(!scopeAll)}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-medium border transition ${
+                scopeAll
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'bg-ink-50 dark:bg-white/5 text-ink-700 dark:text-ink-300 border-ink-200 dark:border-white/10'
+              }`}
+            >
+              {scopeAll ? 'Scope: All Projects' : `Scope: ${selectedProject.name} (Switch to All)`}
+            </button>
+
+            <Button
+              variant="secondary"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="flex items-center gap-2"
+            >
+              <IconRefresh size={15} className={isFetching ? 'animate-spin' : ''} />
+              Run Audit
+            </Button>
+          </div>
         </div>
 
         {audit ? (
           <div className="space-y-6">
-            {/* Metric strip */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-4 rounded-lg bg-ink-50 dark:bg-white/5 border border-ink-100 dark:border-white/5">
                 <div className="text-[11px] uppercase tracking-wider font-medium text-ink-400">
@@ -601,16 +707,14 @@ function BoardAuditSection() {
               </div>
             </div>
 
-            {/* Executive Summary */}
             <div className="p-4 rounded-lg bg-violet-50/50 dark:bg-violet-950/20 border border-violet-500/20 text-[14px] text-ink-800 dark:text-ink-200">
               <strong className="text-violet-600 dark:text-violet-400 block mb-1">AI SRE Assessment:</strong>
               {audit.executive_summary}
             </div>
 
-            {/* Bottlenecks */}
             <div>
               <h3 className="text-[13px] font-semibold uppercase tracking-wider text-ink-500 mb-2">
-                Identified Sprint Bottlenecks
+                Identified Sprint & Pipeline Bottlenecks
               </h3>
               <ul className="space-y-1.5 text-[13px] text-ink-700 dark:text-ink-300">
                 {audit.bottlenecks?.map((b, idx) => (
@@ -622,7 +726,6 @@ function BoardAuditSection() {
               </ul>
             </div>
 
-            {/* Recommendations */}
             <div>
               <h3 className="text-[13px] font-semibold uppercase tracking-wider text-ink-500 mb-2">
                 Actionable DevOps Recommendations
@@ -698,7 +801,6 @@ function ChatSection() {
         </div>
       </div>
 
-      {/* Suggested Questions */}
       <div className="flex flex-wrap gap-2 pt-1">
         {SUGGESTED_QUESTIONS.map((q) => (
           <button
@@ -711,7 +813,6 @@ function ChatSection() {
         ))}
       </div>
 
-      {/* Chat Messages */}
       <div className="h-80 overflow-y-auto space-y-3 p-4 rounded-lg bg-ink-50/50 dark:bg-black/20 border border-ink-100 dark:border-white/5">
         {messages.map((m, i) => (
           <div
@@ -738,7 +839,6 @@ function ChatSection() {
         )}
       </div>
 
-      {/* Chat Input */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
