@@ -1,23 +1,14 @@
-// Used when serving the built app with `vite preview` inside Docker (Compose / Render / Kubernetes).
-// Forwards /api/* to the Go backend cleanly across both local Compose (`http://backend:8080`)
-// and cloud environments like Render (`BACKEND_URL`).
-const rawBackend = process.env.BACKEND_URL || 'http://backend:8080';
-const backendTarget =
-  rawBackend.startsWith('http://') || rawBackend.startsWith('https://')
-    ? rawBackend
-    : `http://${rawBackend}`;
-
+// Used when serving the built app with `vite preview` inside the Docker image.
+// Forwards /api requests to the Go backend container and permits public Azure VM hostnames.
 export default {
   preview: {
     host: '0.0.0.0',
-    port: Number(process.env.PORT) || 4173,
-    strictPort: true,
+    port: 4173,
     allowedHosts: true,
     proxy: {
       '/api': {
-        target: backendTarget,
+        target: process.env.BACKEND_URL || 'http://backend:8080',
         changeOrigin: true,
-        secure: false,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
