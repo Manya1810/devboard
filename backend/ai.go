@@ -117,6 +117,75 @@ func performOfflineDevOpsAnalysis(logText string, service string) LogAnalysisRes
 	lower := strings.ToLower(logText)
 	now := time.Now().UTC().Format(time.RFC3339)
 
+	// Prioritize [FAILED] lines when analyzing multi-line pipeline logs so warnings/tool labels do not shadow the actual failure.
+	var failedLines []string
+	for _, line := range strings.Split(lower, "\n") {
+		if strings.Contains(line, "[failed]") || strings.Contains(line, "error:") || strings.Contains(line, "fatal:") {
+			failedLines = append(failedLines, line)
+		}
+	}
+	targetText := lower
+	if len(failedLines) > 0 {
+		targetText = strings.Join(failedLines, "\n")
+	}
+
+	// Pattern 0: Healthy / Passing Pipeline Confirmation
+	if len(failedLines) == 0 && strings.Contains(lower, "all 11 devsecops checks passed") {
+		compName := "DevSecOps 11-Stage Pipeline"
+		if service != "" && service != "auto-detect" {
+			compName = service + " (All Checks Green)"
+		}
+		return LogAnalysisResponse{
+			RootCause:          "No failures detected. All 11 automated DevSecOps quality, security, and test checks passed cleanly.",
+			Severity:           "LOW",
+			Category:           "Pipeline Healthy",
+			AffectedComponent:  compName,
+			SuggestedFix:       "1. No remediation required — pipeline is healthy\n2. Continue adding unit tests to increase coverage\n3. Safe to merge or promote build to staging/Kubernetes.",
+			RemediationCommand: "git status\ndocker compose ps",
+			CodePatch:          `# Pipeline Status: ALL 11 CHECKS PASSED`,
+			SuggestedTask: TaskHint{
+				Title:       "Review release readiness for " + compName,
+				Description: "All 11 CI/CD checks passed; verify deployment rollout.",
+				Priority:    "low",
+				Status:      "done",
+			},
+			Timestamp:   now,
+			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Pipeline Auditor)",
+		}
+	}
+
+	// Pattern 0.5: Python SyntaxError / compileall / pytest / unittest failure (checked before generic SAST/Go tool labels)
+	if strings.Contains(targetText, "syntaxerror") || strings.Contains(targetText, "python file(s) failed syntax check") ||
+		strings.Contains(targetText, "py_compile") || strings.Contains(targetText, "compileall") ||
+		strings.Contains(targetText, "pytest") || strings.Contains(targetText, "indentationerror") ||
+		strings.Contains(targetText, "python tests failed") {
+		compName := "Python Service / CI Quality Gate"
+		if service != "" && service != "auto-detect" {
+			compName = service + " (Python CI/CD)"
+		}
+		return LogAnalysisResponse{
+			RootCause:         "Python static compilation or automated test suite failed. Either a syntax/indentation error (e.g., missing parenthesis `)` or colon `:`) broke bytecode compilation (`python -m compileall`), or a `pytest`/`unittest` assertion failed.",
+			Severity:          "CRITICAL",
+			Category:          "CI/CD Code Quality & Python Tests",
+			AffectedComponent: compName,
+			SuggestedFix:      "1. Run `python -m compileall -q .` locally to pinpoint the exact broken `.py` file and line number\n2. Fix missing closing parentheses `)` / colons `:` or remove the broken test file\n3. Re-run `pytest -q` and commit the fix so `docker-push` and `deploy` gates unblock.",
+			RemediationCommand: "python -m compileall -q .\nflake8 . --select=E9,F63,F7,F82 --show-source\npython -m pytest -q",
+			CodePatch: `# Fix Python syntax/test error before pushing:
+- def broken_ci_test(:
++ def broken_ci_test():
+-     print("Testing pipeline error blocking"
++     print("Testing pipeline error blocking")`,
+			SuggestedTask: TaskHint{
+				Title:       "Fix Python Syntax / Unit Test Failure in " + compName,
+				Description: "Resolve py_compile SyntaxError or failing pytest assertions blocking CI/CD pipeline.",
+				Priority:    "high",
+				Status:      "todo",
+			},
+			Timestamp:   now,
+			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Python CI/CD Analyzer)",
+		}
+	}
+
 	// Pattern 1: Kubernetes CrashLoopBackOff & OOMKilled
 	if strings.Contains(lower, "crashloopbackoff") || strings.Contains(lower, "oomkilled") ||
 		strings.Contains(lower, "exit code 137") || strings.Contains(lower, "memory limit exceeded") {
@@ -148,8 +217,8 @@ resources:
 
 	// Pattern 2: SonarQube SAST Quality Gate Failure
 	if strings.Contains(lower, "sonarqube") || strings.Contains(lower, "quality gate failed") ||
-		strings.Contains(lower, "security hotspots") || strings.Contains(lower, "vulnerability") ||
-		strings.Contains(lower, "sast") {
+		strings.Contains(lower, "quality gate status: failed") || strings.Contains(lower, "cwe-89") ||
+		strings.Contains(lower, "security hotspots:") {
 		return LogAnalysisResponse{
 			RootCause:         "SonarQube Static Application Security Testing (SAST) failed the quality gate criteria. One or more security vulnerabilities or untested code paths breached the threshold.",
 			Severity:          "HIGH",
@@ -302,41 +371,10 @@ r.Use(func(c *gin.Context) {
 		}
 	}
 
-	// Pattern 8: Python SyntaxError / compileall / pytest / unittest failure
-	if strings.Contains(lower, "syntaxerror") || strings.Contains(lower, "py_compile") ||
-		strings.Contains(lower, "compileall") || strings.Contains(lower, "pytest") ||
-		strings.Contains(lower, "indentationerror") || strings.Contains(lower, "python tests failed") {
-		compName := "Python Service / CI Quality Gate"
-		if service != "" && service != "auto-detect" {
-			compName = service + " (Python CI/CD)"
-		}
-		return LogAnalysisResponse{
-			RootCause:         "Python static compilation or automated test suite failed. Either a syntax/indentation typo (e.g., missing parenthesis or colon) broke bytecode compilation (`python -m compileall`), or a `pytest`/`unittest` assertion failed.",
-			Severity:          "CRITICAL",
-			Category:          "CI/CD Code Quality & Python Tests",
-			AffectedComponent: compName,
-			SuggestedFix:      "1. Run `python -m compileall -q .` locally to pinpoint the exact file and line number\n2. Fix missing closing parentheses `)` / colons `:` or failing assertions\n3. Re-run `pytest -q` and commit the fix so `docker-push` and `deploy` gates unblock.",
-			RemediationCommand: "python -m compileall -q .\nflake8 . --select=E9,F63,F7,F82 --show-source\npython -m pytest -q",
-			CodePatch: `# Fix Python syntax/test error before pushing to branch:
-- def broken_ci_test(:
-+ def broken_ci_test():
--     print("Testing pipeline error blocking"
-+     print("Testing pipeline error blocking")`,
-			SuggestedTask: TaskHint{
-				Title:       "Fix Python Syntax / Unit Test Failure in " + compName,
-				Description: "Resolve compileall SyntaxError or failing pytest assertions blocking CI/CD pipeline.",
-				Priority:    "high",
-				Status:      "todo",
-			},
-			Timestamp:   now,
-			AIModelUsed: "DevOps-Intelligence-Engine v2.4 (Python CI/CD Analyzer)",
-		}
-	}
-
 	// Pattern 9: Go vet / go test / build failure or Vitest JS failure
-	if strings.Contains(lower, "--- fail:") || strings.Contains(lower, "go test") ||
-		strings.Contains(lower, "go vet") || strings.Contains(lower, "vitest") ||
-		strings.Contains(lower, "npm test failed") {
+	if strings.Contains(targetText, "--- fail:") || strings.Contains(targetText, "go tests failed") ||
+		strings.Contains(targetText, "go vet reported") || strings.Contains(targetText, "npm test failed") ||
+		strings.Contains(targetText, "vitest failed") {
 		compName := "Go / React Test Suite"
 		if service != "" && service != "auto-detect" {
 			compName = service + " (Automated Tests)"
