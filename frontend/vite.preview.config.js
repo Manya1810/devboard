@@ -1,6 +1,6 @@
-// Used when serving the built app with `vite preview` inside Docker (Compose / Kubernetes / Cloud).
-// Forwards /api/* to the Go backend cleanly across local Compose (`http://backend:8080`)
-// and external hosting environments via `BACKEND_URL`.
+// Used when serving the built app with `vite preview` inside Docker (Compose / Render / Kubernetes).
+// Forwards /api/* to the Go backend cleanly across both local Compose (`http://backend:8080`)
+// and cloud environments like Render (`BACKEND_URL`).
 const rawBackend = process.env.BACKEND_URL || 'http://backend:8080';
 const backendTarget =
   rawBackend.startsWith('http://') || rawBackend.startsWith('https://')
