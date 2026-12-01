@@ -3,6 +3,7 @@ databases:
   - name: devboard-postgres
     databaseName: devboard
     user: devboard
+    postgresMajorVersion: "16"
     plan: free
 
 services:
