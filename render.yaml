@@ -1,10 +1,11 @@
-# Render.com Blueprint — 1-Click Cloud Deployment for DevBoard (Postgres + Go API + React UI)
+# Render Blueprint for Full-Stack DevBoard (PostgreSQL 16 + Go Gin Backend + React Frontend)
+# Deploy all 3 services in 1 click at https://dashboard.render.com -> New + -> Blueprint
+
 databases:
-  - name: devboard-postgres
+  - name: devboard-db
+    plan: free
     databaseName: devboard
     user: devboard
-    postgresMajorVersion: "16"
-    plan: free
 
 services:
   - type: web
@@ -17,9 +18,11 @@ services:
     envVars:
       - key: PORT
         value: "8080"
+      - key: CLOUD_PIPELINE_RUNNER
+        value: "true"
       - key: POSTGRES_URL
         fromDatabase:
-          name: devboard-postgres
+          name: devboard-db
           property: connectionString
 
   - type: web
@@ -29,9 +32,7 @@ services:
     dockerContext: ./frontend
     plan: free
     envVars:
-      - key: PORT
-        value: "4173"
-      - key: BACKEND_URL
+      - key: BACKEND_HOSTPORT
         fromService:
           type: web
           name: devboard-backend
