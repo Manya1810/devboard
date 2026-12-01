@@ -31,4 +31,4 @@ EXPOSE 4173
 
 # Use exec form for proper signal handling
 ENTRYPOINT ["node", "--no-warnings"]
-CMD ["./node_modules/.bin/vite", "preview", "--host", "0.0.0.0", "--port", "4173"]
+CMD ["./node_modules/.bin/vite", "preview"]

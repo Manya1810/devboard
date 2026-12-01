@@ -72,6 +72,7 @@ func main() {
 		log.Fatalf("[backend] FATAL ping db: %v", err)
 	}
 	log.Println("[backend] connected to postgres")
+	ensureCoreSchema()
 	ensurePipelineSchema()
 
 	r := gin.Default()
