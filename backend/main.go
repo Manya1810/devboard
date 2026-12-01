@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -438,15 +439,26 @@ func deleteTask(c *gin.Context) {
 }
 
 func searchTasks(c *gin.Context) {
-	q := c.Query("q")
-	projectID, err := strconv.Atoi(c.Query("project_id"))
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "project_id is required"})
-		return
+	q := strings.TrimSpace(c.Query("q"))
+	qNoHash := strings.TrimPrefix(q, "#")
+	pidStr := strings.TrimSpace(c.Query("project_id"))
+
+	var rows *sql.Rows
+	var err error
+	if pidStr != "" && pidStr != "all" {
+		projectID, errConv := strconv.Atoi(pidStr)
+		if errConv != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid project_id"})
+			return
+		}
+		rows, err = db.Query(
+			taskSelect+` WHERE project_id = $1 AND (title ILIKE '%' || $2 || '%' OR COALESCE(description,'') ILIKE '%' || $2 || '%' OR CAST(id AS TEXT) = $3) ORDER BY id DESC LIMIT 20`,
+			projectID, q, qNoHash)
+	} else {
+		rows, err = db.Query(
+			taskSelect+` WHERE (title ILIKE '%' || $1 || '%' OR COALESCE(description,'') ILIKE '%' || $1 || '%' OR CAST(id AS TEXT) = $2) ORDER BY id DESC LIMIT 20`,
+			q, qNoHash)
 	}
-	rows, err := db.Query(
-		taskSelect+` WHERE project_id = $1 AND title ILIKE '%' || $2 || '%' ORDER BY id`,
-		projectID, q)
 	if err != nil {
 		fail(c, err)
 		return

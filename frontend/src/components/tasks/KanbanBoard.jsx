@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TaskCard } from './TaskCard';
 import { useUpdateTask } from '../../hooks/useTasks';
@@ -13,12 +13,20 @@ const COLUMNS = [
   { id: 'done',        label: 'Done',        count: 'text-[#3B6D11]',         stripe: 'bg-success'                      },
 ];
 
-export function KanbanBoard({ projectId, tasks }) {
+export function KanbanBoard({ projectId, tasks, initialTaskId = null, onClearInitialTask }) {
   const update = useUpdateTask(projectId);
   const qc = useQueryClient();
   const [dragging, setDragging] = useState(null);
   const [hoverColumn, setHoverColumn] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
+
+  useEffect(() => {
+    if (!initialTaskId || !tasks?.length) return;
+    const match = tasks.find((t) => t.id === initialTaskId);
+    if (match) {
+      setSelectedTask(match);
+    }
+  }, [initialTaskId, tasks]);
 
   const grouped = useMemo(() => {
     const out = Object.fromEntries(COLUMNS.map((c) => [c.id, []]));
@@ -152,7 +160,10 @@ export function KanbanBoard({ projectId, tasks }) {
         isOpen={!!selectedTask}
         task={selectedTask}
         projectId={projectId}
-        onClose={() => setSelectedTask(null)}
+        onClose={() => {
+          setSelectedTask(null);
+          if (onClearInitialTask) onClearInitialTask();
+        }}
       />
     </div>
   );

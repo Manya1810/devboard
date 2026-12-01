@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   IconPlus, IconDatabase, IconBolt,
   IconLayoutKanban, IconList, IconSparkles, IconClock, IconAlertTriangle,
@@ -19,7 +19,9 @@ const VIEW_KEY = 'devboard.view';
 export function ProjectPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const projectId = Number(id);
+  const initialTaskId = searchParams.get('task') ? Number(searchParams.get('task')) : null;
   const { data, isLoading, refetch } = useTasks(projectId);
   const { data: projData, refetch: refetchProjects } = useProjects();
   const deleteProjectMutation = useDeleteProject();
@@ -193,7 +195,17 @@ export function ProjectPage() {
         {isLoading ? (
           <div className="db-card p-6 text-center text-ink-400 text-[13px]">Loading…</div>
         ) : view === 'board' ? (
-          <KanbanBoard projectId={projectId} tasks={tasks} />
+          <KanbanBoard
+            projectId={projectId}
+            tasks={tasks}
+            initialTaskId={initialTaskId}
+            onClearInitialTask={() => {
+              if (searchParams.has('task')) {
+                searchParams.delete('task');
+                setSearchParams(searchParams, { replace: true });
+              }
+            }}
+          />
         ) : (
           <TaskList tasks={tasks} />
         )}
