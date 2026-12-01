@@ -235,25 +235,41 @@ function RcaSection({ selectedProject }) {
     enabled: !!selectedProject?.id,
   });
 
-  useEffect(() => {
-    setTaskCreated(false);
-  }, [selectedProject.id]);
-
-  const loadProjectPipelineLogs = () => {
-    if (!pipeline) return;
-    const issues = (pipeline.jobs || []).filter((j) => j.status === 'failed' || j.status === 'warning');
+  const buildPipelineLogText = (proj, pipe) => {
+    if (!pipe) return '';
+    const issues = (pipe.jobs || []).filter((j) => j.status === 'failed' || j.status === 'warning');
     const lines = [
-      `[${selectedProject.name}] Repo: ${pipeline.repo_url || 'Local Workspace'}`,
-      `[pipeline] Stack: ${pipeline.detected_stack || 'Unknown'} | Status: ${pipeline.status?.toUpperCase()} (${pipeline.passed_count}/${pipeline.total_jobs} passed, ${pipeline.failed_count} failed, ${pipeline.warning_count} warnings)`,
+      `[${proj.name}] Repo: ${pipe.repo_url || 'Local Workspace'}`,
+      `[pipeline] Stack: ${pipe.detected_stack || 'Unknown'} | Status: ${pipe.status?.toUpperCase()} (${pipe.passed_count}/${pipe.total_jobs} passed, ${pipe.failed_count} failed, ${pipe.warning_count} warnings)`,
     ];
     if (issues.length > 0) {
       issues.forEach((j) => {
         lines.push(`[${j.status.toUpperCase()}] Job "${j.name}" (${j.tool}): ${j.tests}`);
       });
     } else {
-      lines.push(`[INFO] All 11 DevSecOps checks passed cleanly (0 failures, ${pipeline.tests_passed}/${pipeline.tests_total} tests passed).`);
+      lines.push(`[INFO] All 11 DevSecOps checks passed cleanly (0 failures, ${pipe.tests_passed}/${pipe.tests_total} tests passed).`);
     }
-    const builtLog = lines.join('\n');
+    return lines.join('\n');
+  };
+
+  // Automatically load & diagnose the selected project's real pipeline logs when switching projects
+  useEffect(() => {
+    setTaskCreated(false);
+    if (!pipeline) return;
+    if (selectedProject.id === 1 && (pipeline.failed_count ?? 0) === 0 && (pipeline.warning_count ?? 0) === 0) {
+      setLogText(SAMPLE_LOGS[0].log);
+      analyzeMutation.reset();
+      return;
+    }
+    const builtLog = buildPipelineLogText(selectedProject, pipeline);
+    setLogText(builtLog);
+    analyzeMutation.mutate({ log: builtLog, service: selectedProject.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProject.id, pipeline?.project_id, pipeline?.updated_at]);
+
+  const loadProjectPipelineLogs = () => {
+    if (!pipeline) return;
+    const builtLog = buildPipelineLogText(selectedProject, pipeline);
     setLogText(builtLog);
     setTaskCreated(false);
     analyzeMutation.mutate({ log: builtLog, service: selectedProject.name });

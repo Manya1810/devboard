@@ -305,14 +305,14 @@ function Run-Real11StageChecks($cloneDir, $repoUrl, $repoName) {
     $j1Status = "success"
     $j1Msg = "Static syntax & structure verified ($detectedStack)"
     if ($hasPython) {
-        $pyErr = 0
+        $failedPyFiles = @()
         foreach ($pf in ($pyFiles | Select-Object -First 40)) {
             python -m py_compile "$($pf.FullName)" 2>$null
-            if ($LASTEXITCODE -ne 0) { $pyErr++ }
+            if ($LASTEXITCODE -ne 0) { $failedPyFiles += $pf.Name }
         }
-        if ($pyErr -gt 0) {
+        if ($failedPyFiles.Count -gt 0) {
             $j1Status = "failed"
-            $j1Msg = "$pyErr Python file(s) failed syntax check (py_compile)"
+            $j1Msg = "$($failedPyFiles.Count) Python file(s) failed syntax check (py_compile): $($failedPyFiles -join ', ')"
         } else {
             $j1Msg = "$($pyFiles.Count) Python file(s) compiled cleanly"
         }
